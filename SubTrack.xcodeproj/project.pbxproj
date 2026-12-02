@@ -1644,7 +1644,7 @@
 			repositoryURL = "https://github.com/RISCfuture/GitHubUpdateChecker";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.3.0;
+				minimumVersion = 2.3.1;
 			};
 		};
 		01A5B1003018AAAA0033110E /* XCRemoteSwiftPackageReference "swift-subprocess" */ = {
@@ -1660,7 +1660,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 9.32.0;
+				minimumVersion = 9.36.0;
 			};
 			traits = (
 			);

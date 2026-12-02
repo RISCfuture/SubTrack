@@ -42,7 +42,7 @@ jobs:
 
   cloudkit:
     needs: route
-    uses: RISCfuture/XCUITestKit/.github/workflows/cloudkit-schema.yml@1.3.0
+    uses: RISCfuture/XCUITestKit/.github/workflows/cloudkit-schema.yml@1.5.0
     with:
       runner: ${{ needs.route.outputs.macos-27 }}
       team-id: 2NFSK2WB24
@@ -68,7 +68,7 @@ jobs:
   # all compile from scratch with no cache to fall back on.
   store:
     needs: [route, cloudkit]
-    uses: RISCfuture/XCUITestKit/.github/workflows/ios-release.yml@1.3.0
+    uses: RISCfuture/XCUITestKit/.github/workflows/ios-release.yml@1.5.0
     with:
       runner: ${{ needs.route.outputs.xcode-27 }}
       # The route hands back a JSON label array, which cache keys can't contain.
@@ -95,7 +95,7 @@ jobs:
 
   download:
     needs: [route, cloudkit]
-    uses: RISCfuture/XCUITestKit/.github/workflows/ios-release.yml@1.3.0
+    uses: RISCfuture/XCUITestKit/.github/workflows/ios-release.yml@1.5.0
     with:
       runner: ${{ needs.route.outputs.xcode-27 }}
       # The route hands back a JSON label array, which cache keys can't contain.
