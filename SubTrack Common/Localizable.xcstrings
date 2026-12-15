@@ -3109,30 +3109,30 @@
         }
       }
     },
-    "Copy the file somewhere else and add the copy. Reading one in place from another app’s container needs Full Disk Access, granted under Privacy & Security in System Settings." : {
+    "Copy the file somewhere else and add the copy. Reading one in place from another app’s container needs Full Disk Access, granted under Privacy & Security in System Settings. In macOS 27.3 and later it can be granted for just the folder that holds the file." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Kopiere die Datei an einen anderen Ort und füge die Kopie hinzu. Zum direkten Lesen einer Datei im Container einer anderen App ist Festplattenvollzugriff nötig, den du in den Systemeinstellungen unter „Datenschutz & Sicherheit“ erteilst."
+            "state" : "needs_review",
+            "value" : "Kopiere die Datei an einen anderen Ort und füge die Kopie hinzu. Zum direkten Lesen einer Datei im Container einer anderen App ist Festplattenvollzugriff nötig, den du in den Systemeinstellungen unter „Datenschutz & Sicherheit“ erteilst. Ab macOS 27.3 kannst du ihn nur für den Ordner erteilen, in dem die Datei liegt."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Copia el archivo en otro lugar y añade la copia. Leer un archivo directamente desde el contenedor de otra app requiere Acceso total al disco, que se concede en Privacidad y seguridad, dentro de Ajustes del Sistema."
+            "state" : "needs_review",
+            "value" : "Copia el archivo en otro lugar y añade la copia. Leer un archivo directamente desde el contenedor de otra app requiere Acceso total al disco, que se concede en Privacidad y seguridad, dentro de Ajustes del Sistema. A partir de macOS 27.3 puedes concederlo solo para la carpeta que contiene el archivo."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Copiez le fichier ailleurs et ajoutez la copie. Lire un fichier directement dans le conteneur d’une autre app nécessite l’accès complet au disque, accordé dans Confidentialité et sécurité des Réglages Système."
+            "state" : "needs_review",
+            "value" : "Copiez le fichier ailleurs et ajoutez la copie. Lire un fichier directement dans le conteneur d’une autre app nécessite l’accès complet au disque, accordé dans Confidentialité et sécurité des Réglages Système. À partir de macOS 27.3, vous pouvez l’accorder uniquement pour le dossier qui contient le fichier."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Copia il file altrove e aggiungi la copia. Leggere un file direttamente dal contenitore di un’altra app richiede l’Accesso completo al disco, che si concede in Privacy e sicurezza nelle Impostazioni di Sistema."
+            "state" : "needs_review",
+            "value" : "Copia il file altrove e aggiungi la copia. Leggere un file direttamente dal contenitore di un’altra app richiede l’Accesso completo al disco, che si concede in Privacy e sicurezza nelle Impostazioni di Sistema. Da macOS 27.3 puoi concederlo solo per la cartella che contiene il file."
           }
         }
       }

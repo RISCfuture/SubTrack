@@ -94,7 +94,8 @@ extension MediaInspectionError: LocalizedError {
         String(
           localized: """
             Copy the file somewhere else and add the copy. Reading one in place from another app’s \
-            container needs Full Disk Access, granted under Privacy & Security in System Settings.
+            container needs Full Disk Access, granted under Privacy & Security in System Settings. \
+            In macOS 27.3 and later it can be granted for just the folder that holds the file.
             """,
           bundle: #bundle
         )
