@@ -19,7 +19,7 @@
     "assets": ["../docs/assets/fonts/archivo.woff2"]
   },
   "mac": {
-    "test": "SubTrackMASUITests/MacStoreScreenshots/testCaptureStills",
+    "test": "SubTrackMASUITests/MacStoreScreenshots/captureStills()",
     "capture": "screen"
   }
 }

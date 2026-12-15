@@ -120,8 +120,8 @@ mid-run. Build a specific edition into its own `CONFIGURATION_BUILD_DIR` when yo
 inspect its bundle.
 
 The UI test suites run against a stub engine gated behind a `-uiTesting` launch argument,
-so they never invoke FFmpeg, and are built on
-[XCUITestKit](https://github.com/RISCfuture/XCUITestKit).
+so they never invoke FFmpeg. They are Swift Testing suites on XCUIAutomation, built on
+[XCUITestKit](https://github.com/RISCfuture/XCUITestKit), and need Xcode 27.3.
 
 ### Crash reporting
 

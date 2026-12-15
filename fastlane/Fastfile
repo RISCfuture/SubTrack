@@ -238,7 +238,7 @@ end
 #
 # A skip is the failure mode this exists to catch, and it is the one xcodebuild reports as success.
 # Display scale, accent colour, and the accessibility settings no per-process override can reach are
-# asserted inside each suite as XCTSkipUnless, so a machine that cannot take a faithful capture
+# checked in each suite's initializer, which cancels the test, so a machine that cannot take a faithful capture
 # yields a green run with nothing attached to it — and the export scripts own their output
 # directories, so an empty bundle would empty them.
 def run_screenshot_suite(name:, scheme:, only_testing:)
