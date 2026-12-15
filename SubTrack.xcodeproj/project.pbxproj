@@ -1636,7 +1636,7 @@
 			repositoryURL = "https://github.com/RISCfuture/XCUITestKit";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.4.0;
+				minimumVersion = 2.0.0;
 			};
 		};
 		01387D07301842490033110E /* XCRemoteSwiftPackageReference "GitHubUpdateChecker" */ = {
@@ -1678,7 +1678,7 @@
 			repositoryURL = "https://github.com/RISCfuture/XCUIPromoKit";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 3.0.1;
+				minimumVersion = 4.0.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
