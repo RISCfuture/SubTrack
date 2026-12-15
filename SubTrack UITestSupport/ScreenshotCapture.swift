@@ -1,5 +1,7 @@
 import AppKit
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
@@ -10,16 +12,22 @@ import XCUITestKit
  attachment, and `Scripts/extract-screenshot-attachments.sh` recovers it from
  there by name.
  */
-extension XCTestCase {
+@MainActor
+protocol ScreenshotCapturing {}
+
+/// The tuning of the capture helpers.
+private enum CaptureTuning {
   /// How long to leave between the two captures a stability check compares.
-  private static let stabilityInterval: TimeInterval = 0.25
+  static let stabilityInterval: TimeInterval = 0.25
 
   /// How many comparisons to make before calling the screen unsettled.
-  private static let stabilityLimit = 20
+  static let stabilityLimit = 20
 
   /// Where the pointer is parked: over the window's title bar, which has no hover state.
-  private static let pointerPark = CGVector(dx: 0.5, dy: 0.015)
+  static let pointerPark = CGVector(dx: 0.5, dy: 0.015)
+}
 
+extension ScreenshotCapturing {
   /**
    Attaches `element`'s current appearance to the result bundle under `slug`,
    which is the name the exported file is written under.
@@ -28,19 +36,20 @@ extension XCTestCase {
    export recovers each name from the mangled one `xcresulttool` records, which
    re-reads a dot as an extension, so a slug carrying one is silently mis-filed.
 
-   `.keepAlways` is load-bearing: attachments default to `.deleteOnSuccess`,
-   and these tests pass by design, so the images would be absent from the
-   bundle the export reads.
    */
-  func capture(_ slug: String, of element: XCUIElement) {
-    XCTAssertNotNil(
-      slug.range(of: "^[a-z0-9-]+$", options: .regularExpression),
-      "Screenshot slug “\(slug)” has to be lowercase letters, digits, and hyphens."
+  func capture(
+    _ slug: String,
+    of element: XCUIElement,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async {
+    #expect(
+      slug.range(of: "^[a-z0-9-]+$", options: .regularExpression) != nil,
+      "Screenshot slug “\(slug)” has to be lowercase letters, digits, and hyphens.",
+      sourceLocation: sourceLocation
     )
-    let attachment = XCTAttachment(screenshot: waitForStableImage(of: element))
-    attachment.name = slug
-    attachment.lifetime = .keepAlways
-    add(attachment)
+    let png = await waitForStableImage(of: element, sourceLocation: sourceLocation)
+      .pngRepresentation
+    Attachment.record(png, named: "\(slug).png", sourceLocation: sourceLocation)
   }
 
   /**
@@ -53,15 +62,21 @@ extension XCTestCase {
    for the screen to stop moving is strictly better than sleeping for a
    constant somebody has to keep tuning.
    */
-  func waitForStableImage(of element: XCUIElement) -> XCUIScreenshot {
+  func waitForStableImage(
+    of element: XCUIElement,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async -> XCUIScreenshot {
     var previous = element.screenshot()
-    for _ in 0..<Self.stabilityLimit {
-      Thread.sleep(forTimeInterval: Self.stabilityInterval)
+    for _ in 0..<CaptureTuning.stabilityLimit {
+      try? await Task.sleep(for: .seconds(CaptureTuning.stabilityInterval))
       let current = element.screenshot()
       if current.pngRepresentation == previous.pngRepresentation { return current }
       previous = current
     }
-    XCTFail("The screen never settled — something is still animating.")
+    Issue.record(
+      "The screen never settled — something is still animating.",
+      sourceLocation: sourceLocation
+    )
     return previous
   }
 
@@ -71,7 +86,7 @@ extension XCTestCase {
    or a button wearing a hover treatment the reader can't account for.
    */
   func parkPointer(in app: XCUIApplication) {
-    app.windows["SubTrack"].coordinate(withNormalizedOffset: Self.pointerPark).hover()
+    app.windows["SubTrack"].coordinate(withNormalizedOffset: CaptureTuning.pointerPark).hover()
   }
 
   /**
@@ -82,11 +97,15 @@ extension XCTestCase {
    frame. A menu that spills past an edge is silently cut in half in the
    shipped image, and this is what says so.
    */
-  func assertOpenMenuFits(inside window: XCUIElement) {
-    let menu = XCUIApplication().openMenu()
-    XCTAssertTrue(
+  func assertOpenMenuFits(
+    inside window: XCUIElement,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async {
+    let menu = await XCUIApplication().openMenu(sourceLocation: sourceLocation)
+    #expect(
       window.frame.contains(menu.frame),
-      "The open menu (\(menu.frame)) spills outside the window (\(window.frame))."
+      "The open menu (\(menu.frame)) spills outside the window (\(window.frame)).",
+      sourceLocation: sourceLocation
     )
   }
 }
@@ -106,15 +125,21 @@ extension XCUIApplication {
    screen, which is outside every window and inside none.
    */
   @discardableResult
-  func openMenu(timeout: TimeInterval = ScaledTimeouts.element) -> XCUIElement {
+  func openMenu(
+    timeout: TimeInterval = ScaledTimeouts.element,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async -> XCUIElement {
     let deadline = Date().addingTimeInterval(timeout)
     var open: [XCUIElement]
     repeat {
       open = menus.allElementsBoundByIndex.filter { !$0.frame.isEmpty }
       if let only = open.first, open.count == 1 { return only }
-      Thread.sleep(forTimeInterval: Self.menuPollInterval)
+      try? await Task.sleep(for: .seconds(Self.menuPollInterval))
     } while Date() < deadline
-    XCTFail("Expected the app to have one menu open, found \(open.count).")
+    Issue.record(
+      "Expected the app to have one menu open, found \(open.count).",
+      sourceLocation: sourceLocation
+    )
     return menus.firstMatch
   }
 }

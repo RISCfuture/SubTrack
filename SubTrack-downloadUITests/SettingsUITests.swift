@@ -1,41 +1,40 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// The Settings window's tabs, driving the controls rather than just finding them.
-nonisolated final class SettingsUITests: XCTestCase {
-  override func setUp() { continueAfterFailure = false }
-}
-
 @MainActor
-extension SettingsUITests {
-  func testChangeSimultaneousEncodes() {
-    let app = SubTrack.launch(state: .empty)
-    MainWindowScreen(app: app).waitUntilLoaded()
+struct `Settings` {
+  @Test
+  func `changes the simultaneous encodes`() async throws {
+    let app = await SubTrack.launch(state: .empty)
+    await MainWindowScreen(app: app).waitUntilLoaded()
 
-    let settings = SettingsScreen(app: app).open()
-    settings.showTab("Encoding")
-    settings.choose("4", from: "settings.maxConcurrent")
+    let settings = await SettingsScreen(app: app).open()
+    await settings.showTab("Encoding")
+    await settings.choose("4", from: "settings.maxConcurrent")
 
-    XCTAssertEqual(
-      settings.value(of: "settings.maxConcurrent"),
-      "4",
+    try #require(
+      settings.value(of: "settings.maxConcurrent") == "4",
       "The concurrency picker should hold the chosen value."
     )
   }
 
-  func testChangeDefaultDestination() {
-    let app = SubTrack.launch(state: .empty)
-    MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `changes the default destination`() async throws {
+    let app = await SubTrack.launch(state: .empty)
+    await MainWindowScreen(app: app).waitUntilLoaded()
 
-    let settings = SettingsScreen(app: app).open()
-    settings.showTab("General")
-    settings.click("settings.generalDestination")
+    let settings = await SettingsScreen(app: app).open()
+    await settings.showTab("General")
+    await settings.click("settings.generalDestination")
 
     let destinationLabel = app.staticTexts
       .containing(NSPredicate(format: "value CONTAINS %@", "UITestFixtures/destination"))
       .firstMatch
-    XCTAssertTrue(
-      destinationLabel.wait(),
+    try #require(
+      await destinationLabel.wait(),
       "The General tab should show the chosen default destination."
     )
   }
@@ -45,23 +44,24 @@ extension SettingsUITests {
    than silently accept it — the harness's folder fixture is exactly such a
    folder.
    */
-  func testCustomFFmpegFolderReportsMissingBinaries() {
-    let app = SubTrack.launch(state: .empty)
-    MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `reports the missing binaries of a custom FFmpeg folder`() async throws {
+    let app = await SubTrack.launch(state: .empty)
+    await MainWindowScreen(app: app).waitUntilLoaded()
 
-    let settings = SettingsScreen(app: app).open()
-    settings.showTab("FFmpeg")
-    settings.click("settings.ffmpegModeCustom")
+    let settings = await SettingsScreen(app: app).open()
+    await settings.showTab("FFmpeg")
+    await settings.click("settings.ffmpegModeCustom")
 
     // Offered alongside Choose…, but not exercised: what it finds depends on
     // what this Mac happens to have installed.
-    settings.assertVisible("settings.ffmpegAutoDetect")
-    settings.assertVisible("settings.ffmpegChoose")
-    settings.click("settings.ffmpegChoose")
+    await settings.assertVisible("settings.ffmpegAutoDetect")
+    await settings.assertVisible("settings.ffmpegChoose")
+    await settings.click("settings.ffmpegChoose")
 
     // By value, not label: a SwiftUI Label surfaces its string as the element's value.
-    XCTAssertTrue(
-      app.descendant(id: "settings.ffmpegCustomStatus").waitFor(
+    try #require(
+      await app.descendant(id: "settings.ffmpegCustomStatus").waitFor(
         NSPredicate(format: "value CONTAINS[c] %@", "must contain")
       ),
       "A folder without ffmpeg and ffprobe should be reported as unusable."
@@ -73,31 +73,33 @@ extension SettingsUITests {
    with a link (asserted absent in the MAS suite). Install itself opens a
    folder panel this harness doesn't stub, so only the copy path is clicked.
    */
-  func testCLIInstallIsOffered() {
-    let app = SubTrack.launch(state: .empty)
-    MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `offers the CLI install`() async {
+    let app = await SubTrack.launch(state: .empty)
+    await MainWindowScreen(app: app).waitUntilLoaded()
 
-    let settings = SettingsScreen(app: app).open()
-    settings.showTab("CLI")
+    let settings = await SettingsScreen(app: app).open()
+    await settings.showTab("CLI")
 
-    settings.assertVisible("settings.cliInstall")
-    settings.assertAbsent("settings.fullVersionHelp")
-    settings.click("settings.cliCopyCommand")
+    await settings.assertVisible("settings.cliInstall")
+    await settings.assertAbsent("settings.fullVersionHelp")
+    await settings.click("settings.cliCopyCommand")
   }
 
-  func testSupportedFormatsSheetFilters() {
-    let app = SubTrack.launch(state: .empty)
-    MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `filters the supported formats sheet`() async {
+    let app = await SubTrack.launch(state: .empty)
+    await MainWindowScreen(app: app).waitUntilLoaded()
 
-    let settings = SettingsScreen(app: app).open()
-    settings.showTab("FFmpeg")
-    settings.openSupportedFormats()
+    let settings = await SettingsScreen(app: app).open()
+    await settings.showTab("FFmpeg")
+    await settings.openSupportedFormats()
 
     let formats = FormatsSheetScreen(app: app)
-    formats.assertEntry("h264")
-    formats.filter("aac")
+    await formats.assertEntry("h264")
+    await formats.filter("aac")
 
-    formats.assertEntry("aac")
-    formats.assertNoEntry("h264")
+    await formats.assertEntry("aac")
+    await formats.assertNoEntry("h264")
   }
 }

@@ -1,21 +1,24 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
  Captures the Help book's images from the running app, so they are a build
  product of the thing they document rather than hand-made pictures that rot.
 
- Not part of any ordinary test run: `fastlane help_screenshots` names this class
+ Not part of any ordinary test run: `fastlane help_screenshots` names this suite
  with `-only-testing:`, and CI skips it with `-skip-testing:`. The precondition
  below is the defence that survives an edit to either — a machine whose display,
  accent colour, or accessibility settings would change what is drawn skips the
- whole class rather than quietly shipping twenty-four different images.
+ whole suite rather than quietly shipping twenty-four different images.
 
  Each article's shot is taken twice, once per appearance, because the Help book's
  stylesheet adapts to both and a light-only image is the one element on a dark
  page that doesn't.
  */
-nonisolated final class HelpScreenshotUITests: XCTestCase {
+@MainActor
+struct HelpScreenshotUITests: ScreenshotCapturing {
   /// The window the queue articles are shot in: wide enough for the sidebar, the table, and the inspector.
   private static let queueWindowSize = CGSize(width: 1280, height: 860)
 
@@ -25,14 +28,12 @@ nonisolated final class HelpScreenshotUITests: XCTestCase {
   /// The window the troubleshooting article is shot in: six rows and their statuses.
   private static let problemsWindowSize = CGSize(width: 1180, height: 620)
 
-  /// Main-actor isolated because the capture preconditions read `NSScreen` and `NSWorkspace`.
-  @MainActor
-  override func setUp() async throws {
-    continueAfterFailure = false
-    try XCTSkipUnless(
-      ScreenshotPreconditions.machineCanCapture,
-      "Help screenshots need a capture-ready Mac: \(ScreenshotPreconditions.unmetRequirement)."
-    )
+  init() throws {
+    if !ScreenshotPreconditions.machineCanCapture {
+      try Test.cancel(
+        "Help screenshots need a capture-ready Mac: \(ScreenshotPreconditions.unmetRequirement)."
+      )
+    }
   }
 }
 
@@ -40,38 +41,44 @@ nonisolated final class HelpScreenshotUITests: XCTestCase {
 extension HelpScreenshotUITests {
   // MARK: - Queue and rules articles
 
-  func testCapturesQueueArticlesInLightAppearance() { captureQueueArticles(in: .light) }
-  func testCapturesQueueArticlesInDarkAppearance() { captureQueueArticles(in: .dark) }
+  @Test
+  func `captures the queue articles in light appearance`() async {
+    await captureQueueArticles(in: .light)
+  }
+  @Test
+  func `captures the queue articles in dark appearance`() async {
+    await captureQueueArticles(in: .dark)
+  }
 
   /**
    The seven shots the queue, rules, and preset articles use, taken in one
    launch: every one of them is of the same seeded queue, and relaunching per
    image would triple what the pass costs for nothing.
    */
-  private func captureQueueArticles(in appearance: SubTrack.Appearance) {
-    let app = SubTrack.launch(
+  private func captureQueueArticles(in appearance: SubTrack.Appearance) async {
+    let app = await SubTrack.launch(
       state: .helpQueue,
       appearance: appearance,
       windowSize: Self.queueWindowSize
     )
     let mainWindow = app.windows["SubTrack"]
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    SidebarScreen(app: app).ensureVisible().selectQueue(named: "Blu-ray Rips")
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await SidebarScreen(app: app).ensureVisible().selectQueue(named: "Blu-ray Rips")
     window.showRules()
     parkPointer(in: app)
-    capture(slug("main-window", in: appearance), of: mainWindow)
+    await capture(slug("main-window", in: appearance), of: mainWindow)
 
     // Hiding the inspector gives the table the whole window, which is what the
     // article about watching a run is describing.
-    window.toggleInspectorFromToolbar()
+    await window.toggleInspectorFromToolbar()
     parkPointer(in: app)
-    capture(slug("queue-running", in: appearance), of: mainWindow)
+    await capture(slug("queue-running", in: appearance), of: mainWindow)
 
-    let inspector = window.toggleInspectorFromToolbar().showRules()
-    captureRulesArticles(inspector, of: window, in: appearance)
-    capturePresetMenu(app, of: mainWindow, in: appearance)
-    captureTrackOverride(app, of: window, in: appearance)
-    capturePreviewTab(app, of: window, in: appearance)
+    let inspector = await window.toggleInspectorFromToolbar().showRules()
+    await captureRulesArticles(inspector, of: window, in: appearance)
+    await capturePresetMenu(app, of: mainWindow, in: appearance)
+    await captureTrackOverride(app, of: window, in: appearance)
+    await capturePreviewTab(app, of: window, in: appearance)
   }
 
   /**
@@ -83,17 +90,17 @@ extension HelpScreenshotUITests {
     _ inspector: InspectorScreen,
     of window: MainWindowScreen,
     in appearance: SubTrack.Appearance
-  ) {
+  ) async {
     // The language editor is captured as itself. It is a popover — its own
     // window, which macOS opens wherever there is room for it, and here that is
     // past the main window's trailing edge. Since a capture is a crop of the
     // composited desktop at the captured element's frame, framing anything the
     // popover overhangs would cut it off rather than show it.
-    inspector.openLanguages()
+    await inspector.openLanguages()
     parkPointer(in: window.app)
-    capture(
+    await capture(
       slug("rules-languages", in: appearance),
-      of: window.app.popovers.firstMatch.assertExists("The language editor never opened.")
+      of: await window.app.popovers.firstMatch.assertExists("The language editor never opened.")
     )
     dismissTransientUI(in: window.app)
 
@@ -103,10 +110,10 @@ extension HelpScreenshotUITests {
     // and the transcode targets they fall back to can only be shown together
     // by showing the pane they sit in.
     parkPointer(in: window.app)
-    capture(slug("rules-codecs", in: appearance), of: window.inspectorPane)
+    await capture(slug("rules-codecs", in: appearance), of: window.inspectorPane)
 
     parkPointer(in: window.app)
-    capture(slug("output-name", in: appearance), of: window.editor("rules.outputNameEditor"))
+    await capture(slug("output-name", in: appearance), of: window.editor("rules.outputNameEditor"))
   }
 
   /**
@@ -118,10 +125,10 @@ extension HelpScreenshotUITests {
     _ app: XCUIApplication,
     of mainWindow: XCUIElement,
     in appearance: SubTrack.Appearance
-  ) {
+  ) async {
     PresetsScreen(app: app).openMenu()
-    assertOpenMenuFits(inside: mainWindow)
-    capture(slug("preset-menu", in: appearance), of: mainWindow)
+    await assertOpenMenuFits(inside: mainWindow)
+    await capture(slug("preset-menu", in: appearance), of: mainWindow)
     dismissTransientUI(in: app)
   }
 
@@ -134,16 +141,16 @@ extension HelpScreenshotUITests {
     _ app: XCUIApplication,
     of window: MainWindowScreen,
     in appearance: SubTrack.Appearance
-  ) {
-    window.rowNamed("Arrival (2016).mkv")
+  ) async {
+    await window.rowNamed("Arrival (2016).mkv")
       .assertExists("Expected a queue row for “Arrival (2016).mkv”.")
       .click()
     let override = window.showOverride()
-    override.selectTrack(2)
-    override.toggleInclude()
-    override.selectTrack(1)
+    await override.selectTrack(2)
+    await override.toggleInclude()
+    await override.selectTrack(1)
     parkPointer(in: app)
-    capture(slug("track-override", in: appearance), of: window.inspectorPane)
+    await capture(slug("track-override", in: appearance), of: window.inspectorPane)
   }
 
   /**
@@ -159,76 +166,84 @@ extension HelpScreenshotUITests {
     _ app: XCUIApplication,
     of window: MainWindowScreen,
     in appearance: SubTrack.Appearance
-  ) {
-    window.showPreview().selectPreviewTrack(1)
+  ) async {
+    await window.showPreview().selectPreviewTrack(1)
     parkPointer(in: app)
-    capture(slug("track-preview", in: appearance), of: window.inspectorPane)
+    await capture(slug("track-preview", in: appearance), of: window.inspectorPane)
   }
 
   // MARK: - Adding and Settings articles
 
-  func testCapturesSettingsArticlesInLightAppearance() { captureSettingsArticles(in: .light) }
-  func testCapturesSettingsArticlesInDarkAppearance() { captureSettingsArticles(in: .dark) }
+  @Test
+  func `captures the Settings articles in light appearance`() async {
+    await captureSettingsArticles(in: .light)
+  }
+  @Test
+  func `captures the Settings articles in dark appearance`() async {
+    await captureSettingsArticles(in: .dark)
+  }
 
   /**
    The empty window's Add menu and the three Settings tabs the articles walk
    through. Launched with a usable FFmpeg folder, so choosing one shows Settings
    accepting it rather than the failure the folder fixture otherwise produces.
    */
-  private func captureSettingsArticles(in appearance: SubTrack.Appearance) {
-    let app = SubTrack.launch(
+  private func captureSettingsArticles(in appearance: SubTrack.Appearance) async {
+    let app = await SubTrack.launch(
       state: .empty,
       appearance: appearance,
       windowSize: Self.settingsWindowSize,
       ffmpegFolder: .valid
     )
     let mainWindow = app.windows["SubTrack"]
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    window.assertEmptyStateVisible()
-    window.openAddMenu()
-    assertOpenMenuFits(inside: mainWindow)
-    capture(slug("add-videos", in: appearance), of: mainWindow)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await window.assertEmptyStateVisible()
+    await window.openAddMenu()
+    await assertOpenMenuFits(inside: mainWindow)
+    await capture(slug("add-videos", in: appearance), of: mainWindow)
     dismissTransientUI(in: app)
 
-    let settings = SettingsScreen(app: app).open()
-    capturePresetsTab(settings, in: appearance)
-    captureFFmpegTab(settings, in: appearance)
-    settings.showTab("CLI")
+    let settings = await SettingsScreen(app: app).open()
+    await capturePresetsTab(settings, in: appearance)
+    await captureFFmpegTab(settings, in: appearance)
+    await settings.showTab("CLI")
     parkPointer(in: app)
-    capture(slug("settings-cli", in: appearance), of: settings.window)
+    await capture(slug("settings-cli", in: appearance), of: settings.window)
   }
 
   /// The Presets tab with a starter preset selected, so its rules are on show.
   private func capturePresetsTab(
     _ settings: SettingsScreen,
     in appearance: SubTrack.Appearance
-  ) {
-    settings.showTab("Presets")
-    PresetsSettingsScreen(app: settings.app).select("Streaming Service Rip — English Only")
+  ) async {
+    await settings.showTab("Presets")
+    await PresetsSettingsScreen(app: settings.app).select("Streaming Service Rip — English Only")
     parkPointer(in: settings.app)
-    capture(slug("settings-presets", in: appearance), of: settings.window)
+    await capture(slug("settings-presets", in: appearance), of: settings.window)
   }
 
   /// The FFmpeg tab after a custom folder has been chosen and accepted.
   private func captureFFmpegTab(
     _ settings: SettingsScreen,
     in appearance: SubTrack.Appearance
-  ) {
-    settings.showTab("FFmpeg")
-    settings.click("settings.ffmpegModeCustom")
-    settings.click("settings.ffmpegChoose")
+  ) async {
+    await settings.showTab("FFmpeg")
+    await settings.click("settings.ffmpegModeCustom")
+    await settings.click("settings.ffmpegChoose")
     parkPointer(in: settings.app)
-    capture(slug("settings-ffmpeg", in: appearance), of: settings.window)
+    await capture(slug("settings-ffmpeg", in: appearance), of: settings.window)
   }
 
   // MARK: - Troubleshooting article
 
-  func testCapturesTroubleshootingArticlesInLightAppearance() {
-    captureTroubleshootingArticles(in: .light)
+  @Test
+  func `captures the troubleshooting articles in light appearance`() async {
+    await captureTroubleshootingArticles(in: .light)
   }
 
-  func testCapturesTroubleshootingArticlesInDarkAppearance() {
-    captureTroubleshootingArticles(in: .dark)
+  @Test
+  func `captures the troubleshooting articles in dark appearance`() async {
+    await captureTroubleshootingArticles(in: .dark)
   }
 
   /**
@@ -236,24 +251,24 @@ extension HelpScreenshotUITests {
    status is legible at once — a reader arrives at this article scanning for
    which of them is theirs.
    */
-  private func captureTroubleshootingArticles(in appearance: SubTrack.Appearance) {
-    let app = SubTrack.launch(
+  private func captureTroubleshootingArticles(in appearance: SubTrack.Appearance) async {
+    let app = await SubTrack.launch(
       state: .helpProblems,
       appearance: appearance,
       windowSize: Self.problemsWindowSize
     )
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    SidebarScreen(app: app).ensureVisible().selectQueue(named: "Troubleshooting")
-    window.toggleInspectorFromToolbar()
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await SidebarScreen(app: app).ensureVisible().selectQueue(named: "Troubleshooting")
+    await window.toggleInspectorFromToolbar()
     parkPointer(in: app)
-    capture(slug("problem-queue", in: appearance), of: app.windows["SubTrack"])
+    await capture(slug("problem-queue", in: appearance), of: app.windows["SubTrack"])
 
     // The article's other half, and a different question: the queue says what is
     // true now, the log says what happened. Its account is seeded and sealed by
     // the harness, so this picture is the same one every time it is taken.
-    ActivityLogScreen(app: app).open()
+    await ActivityLogScreen(app: app).open()
     parkPointer(in: app)
-    capture(slug("activity-log", in: appearance), of: app.windows["Activity Log"])
+    await capture(slug("activity-log", in: appearance), of: app.windows["Activity Log"])
   }
 
   // MARK: - Naming

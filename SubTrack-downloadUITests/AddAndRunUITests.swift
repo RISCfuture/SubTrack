@@ -1,76 +1,80 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 
 /// Adding sources to the queue and running them through the stubbed engine.
-nonisolated final class AddAndRunUITests: XCTestCase {
-  override func setUp() { continueAfterFailure = false }
-}
-
 @MainActor
-extension AddAndRunUITests {
-  func testAddFilesFromToolbar() {
-    let app = SubTrack.launch(state: .empty)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    window.assertEmptyStateVisible()
+struct `Adding and running sources` {
+  @Test
+  func `adds files from the toolbar`() async throws {
+    let app = await SubTrack.launch(state: .empty)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await window.assertEmptyStateVisible()
 
     window.addFiles()
 
-    window.assertRow(named: "Interstellar.mkv")
-    window.assertRow(named: "Arrival.mkv")
-    XCTAssertTrue(window.startAllButton.isEnabled, "Start All should enable once files are queued.")
+    await window.assertRow(named: "Interstellar.mkv")
+    await window.assertRow(named: "Arrival.mkv")
+    try #require(window.startAllButton.isEnabled, "Start All should enable once files are queued.")
   }
 
-  func testAddFilesFromEmptyStateButton() {
-    let app = SubTrack.launch(state: .empty)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `adds files from the empty-state button`() async {
+    let app = await SubTrack.launch(state: .empty)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.addFilesFromEmptyState()
+    await window.addFilesFromEmptyState()
 
-    window.assertRow(named: "Interstellar.mkv")
+    await window.assertRow(named: "Interstellar.mkv")
   }
 
-  func testAddFolder() {
-    let app = SubTrack.launch(state: .empty)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `adds a folder`() async {
+    let app = await SubTrack.launch(state: .empty)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
     window.addFolder()
 
-    window.assertRow(named: "Dune.mkv")
-    window.assertRow(named: "Sicario.mkv")
+    await window.assertRow(named: "Dune.mkv")
+    await window.assertRow(named: "Sicario.mkv")
   }
 
-  func testRunToCompletion() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `runs an item to completion`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.startAll()
+    await window.startAll()
 
-    window.assertItemFinished()
-    XCTAssertFalse(
-      window.outputTrackCountValue.isEmpty,
+    await window.assertItemFinished()
+    try #require(
+      !window.outputTrackCountValue.isEmpty,
       "A finished item should report its output track count."
     )
   }
 
-  func testCancelRun() {
+  @Test
+  func `cancels a run`() async throws {
     // A long step delay keeps the stubbed run in flight so the cancel lands before
     // it can finish, letting us tell a cancelled item from a completed one.
-    let app = SubTrack.launch(state: .oneReadyItem, stepDelayMilliseconds: 1500)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+    let app = await SubTrack.launch(state: .oneReadyItem, stepDelayMilliseconds: 1500)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.startAll()
+    await window.startAll()
     window.cancelAll()
 
-    window.assertNotRunning()
-    XCTAssertFalse(window.doneStatus.exists, "A cancelled item must not report as finished.")
-    XCTAssertTrue(window.startAllButton.isEnabled, "A cancelled item is startable again.")
+    await window.assertNotRunning()
+    try #require(!window.doneStatus.exists, "A cancelled item must not report as finished.")
+    try #require(window.startAllButton.isEnabled, "A cancelled item is startable again.")
   }
 
-  func testFailedRunSurfacesError() {
-    let app = SubTrack.launch(state: .oneReadyItem, engine: .fail)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `surfaces the error of a failed run`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem, engine: .fail)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.startAll()
+    await window.startAll()
 
-    window.assertItemFailed()
+    await window.assertItemFailed()
   }
 }

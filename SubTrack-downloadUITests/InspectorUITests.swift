@@ -1,26 +1,25 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// The inspector's Rules and Override tabs.
-nonisolated final class InspectorUITests: XCTestCase {
-  override func setUp() { continueAfterFailure = false }
-}
-
 @MainActor
-extension InspectorUITests {
-  func testRulesToggleEdits() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+struct `Inspector` {
+  @Test
+  func `edits a rule with its toggle`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     let inspector = window.showRules()
 
-    inspector.setKeepUntagged(true)
-    XCTAssertTrue(
+    await inspector.setKeepUntagged(true)
+    try #require(
       inspector.keepUntaggedToggle.isOn,
       "The rule toggle should reflect being turned on."
     )
-    inspector.setKeepUntagged(false)
-    XCTAssertFalse(
-      inspector.keepUntaggedToggle.isOn,
+    await inspector.setKeepUntagged(false)
+    try #require(
+      !inspector.keepUntaggedToggle.isOn,
       "The rule toggle should reflect being turned off."
     )
   }
@@ -36,91 +35,100 @@ extension InspectorUITests {
    The other Override tests all run with instant probes, so the tab giving way
    to the tracks is covered by every one of them.
    */
-  func testOverrideTabNamesTheFileItIsStillInspecting() {
-    let app = SubTrack.launch(state: .oneReadyItem, probeDelayMilliseconds: 120_000)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `names the file the override tab is still inspecting`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem, probeDelayMilliseconds: 120_000)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
     let inspector = window.showOverride()
 
-    inspector.inspectingFile
+    await inspector.inspectingFile
       .assertExists("A file still being inspected should say so in the Override tab.")
-    inspector.noFileSelected
+    await inspector.noFileSelected
       .assertHidden(
         "The Override tab shouldn’t report an empty selection while a file is selected."
       )
   }
 
-  func testSkippingATrackChangesOutputTrackCount() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `changes the output track count when a track is skipped`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
     let inspector = window.showOverride()
 
-    XCTAssertTrue(window.outputTrackCount.wait())
+    try #require(await window.outputTrackCount.wait())
     let before = window.outputTrackCountValue
 
     // Flip one subtitle track's include/skip; the planned output-track count must move.
-    inspector.selectTrack(4)
-    inspector.toggleInclude()
+    await inspector.selectTrack(4)
+    await inspector.toggleInclude()
 
-    XCTAssertTrue(
-      window.outputTrackCount.waitFor(NSPredicate(format: "value != %@", before)),
+    try #require(
+      await window.outputTrackCount.waitFor(NSPredicate(format: "value != %@", before)),
       "Editing a track's include/skip should change the planned output tracks."
     )
   }
 
-  func testCollidingOutputNamesBlockTheQueueUntilResolved() {
-    let app = SubTrack.launch(state: .duplicateNames)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `blocks the queue until colliding output names are resolved`() async throws {
+    let app = await SubTrack.launch(state: .duplicateNames)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     let inspector = window.showRules()
 
-    inspector.nameFormatConflict
+    await inspector.nameFormatConflict
       .assertExists("Two sources sharing an output name should be reported on the format.")
-    XCTAssertTrue(
-      window.startAllButton.waitFor(NSPredicate(format: "isEnabled == false")),
+    try #require(
+      await window.startAllButton.waitFor(NSPredicate(format: "isEnabled == false")),
       "Start All should be disabled while two files would be saved as the same name."
     )
 
-    inspector.addNameToken("n")
+    await inspector.addNameToken("n")
 
-    inspector.nameFormatConflict.assertHidden("Numbering the output should resolve the collision.")
-    XCTAssertTrue(
-      window.startAllButton.waitFor(NSPredicate(format: "isEnabled == true")),
+    await inspector.nameFormatConflict.assertHidden(
+      "Numbering the output should resolve the collision."
+    )
+    try #require(
+      await window.startAllButton.waitFor(NSPredicate(format: "isEnabled == true")),
       "Start All should come back once the names are distinct."
     )
   }
 
-  func testIncludedTrackOffersConvertTarget() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `offers a convert target for an included track`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
     let inspector = window.showOverride()
 
     // The kept video track (stream 0) exposes a capability-driven "Convert to…" picker.
-    inspector.selectTrack(0)
-    inspector.convertPicker.assertExists("An included track should offer a convert-to picker.")
+    await inspector.selectTrack(0)
+    await inspector.convertPicker.assertExists(
+      "An included track should offer a convert-to picker."
+    )
   }
 
   /**
    Handing the name back to the queue's format has to undo the rename, not
    just grey the field out.
    */
-  func testDefaultNameRestoresTheQueuesFormat() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `restores the queue’s format with the default name`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
     let inspector = window.showOverride()
-    inspector.setCustomName("Interstellar (trimmed)")
-    XCTAssertTrue(
-      window.destination.waitFor(
+    await inspector.setCustomName("Interstellar (trimmed)")
+    try #require(
+      await window.destination.waitFor(
         NSPredicate(format: "value BEGINSWITH %@", "Interstellar (trimmed)")
       )
     )
 
-    inspector.useDefaultName()
+    await inspector.useDefaultName()
 
-    XCTAssertTrue(
-      window.destination.waitFor(
+    try #require(
+      await window.destination.waitFor(
         NSPredicate(
           format: "value BEGINSWITH %@ AND NOT (value CONTAINS %@)",
           "Interstellar",
@@ -136,41 +144,43 @@ extension InspectorUITests {
    has to be a way back: resetting drops them and the reset itself goes away
    with them.
    */
-  func testResetReturnsAFileToTheQueuesRules() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `returns a file to the queue’s rules on reset`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
     let inspector = window.showOverride()
 
-    XCTAssertTrue(window.outputTrackCount.wait())
+    try #require(await window.outputTrackCount.wait())
     let before = window.outputTrackCountValue
-    inspector.selectTrack(4)
-    inspector.toggleInclude()
-    XCTAssertTrue(
-      window.outputTrackCount.waitFor(NSPredicate(format: "value != %@", before)),
+    await inspector.selectTrack(4)
+    await inspector.toggleInclude()
+    try #require(
+      await window.outputTrackCount.waitFor(NSPredicate(format: "value != %@", before)),
       "The override should have moved the planned track count."
     )
 
-    inspector.resetToRules()
+    await inspector.resetToRules()
 
-    XCTAssertTrue(
-      window.outputTrackCount.waitFor(NSPredicate(format: "value == %@", before)),
+    try #require(
+      await window.outputTrackCount.waitFor(NSPredicate(format: "value == %@", before)),
       "Resetting should put the rules’ own plan back."
     )
-    inspector.resetButton.assertHidden("A file back on the rules has nothing to reset.")
+    await inspector.resetButton.assertHidden("A file back on the rules has nothing to reset.")
   }
 
-  func testInspectorTabsSwitchFromTheSegmentedControl() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `switches tabs from the segmented control`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.showTabFromPicker("Override").noFileSelected
+    await window.showTabFromPicker("Override").noFileSelected
       .assertExists("The Override tab should be showing.")
 
-    window.showTabFromPicker("Preview").previewNoFileSelected
+    await window.showTabFromPicker("Preview").previewNoFileSelected
       .assertExists("The Preview tab should be showing.")
 
-    window.showTabFromPicker("Rules").keepUntaggedToggle
+    await window.showTabFromPicker("Rules").keepUntaggedToggle
       .assertExists("The Rules tab should be showing.")
   }
 
@@ -179,60 +189,60 @@ extension InspectorUITests {
    has to take that track's position away and close the numbering up over it,
    or the positions would describe a file the run never writes.
    */
-  func testPreviewRenumbersTheOutputAroundADroppedTrack() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `renumbers the preview output around a dropped track`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
 
     // The fixture's English audio (stream 1) and English subtitle (stream 3) are
     // both kept by the default rules, the subtitle behind the audio.
     let inspector = window.showPreview()
-    let audioPosition = inspector.previewPosition(ofTrack: 1)
-    XCTAssertNotEqual(audioPosition, "—", "The English audio should start out in the output.")
-    XCTAssertNotEqual(
-      inspector.previewPosition(ofTrack: 3),
-      audioPosition,
+    let audioPosition = await inspector.previewPosition(ofTrack: 1)
+    try #require(audioPosition != "—", "The English audio should start out in the output.")
+    try #require(
+      await inspector.previewPosition(ofTrack: 3) != audioPosition,
       "The English subtitle should start out behind it."
     )
 
-    window.showOverride().selectTrack(1)
-    inspector.toggleInclude()
+    await window.showOverride().selectTrack(1)
+    await inspector.toggleInclude()
     window.showPreview()
 
-    XCTAssertEqual(
-      inspector.previewPosition(ofTrack: 1),
-      "—",
+    try #require(
+      await inspector.previewPosition(ofTrack: 1) == "—",
       "A dropped track should still be listed, with no position in the output."
     )
-    XCTAssertEqual(
-      inspector.previewPosition(ofTrack: 3),
-      audioPosition,
+    try #require(
+      await inspector.previewPosition(ofTrack: 3) == audioPosition,
       "The tracks behind it should move up into the gap."
     )
   }
 
-  func testToolbarButtonHidesAndShowsTheInspector() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `hides and shows the inspector from the toolbar button`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     let inspector = window.showRules()
-    inspector.keepUntaggedToggle.assertExists("The inspector should start visible.")
+    await inspector.keepUntaggedToggle.assertExists("The inspector should start visible.")
 
-    window.toggleInspectorFromToolbar()
-    inspector.keepUntaggedToggle.assertHidden("The toolbar button should hide the inspector.")
+    await window.toggleInspectorFromToolbar()
+    await inspector.keepUntaggedToggle.assertHidden("The toolbar button should hide the inspector.")
 
-    window.toggleInspectorFromToolbar()
-    inspector.keepUntaggedToggle.assertExists("The toolbar button should bring it back.")
+    await window.toggleInspectorFromToolbar()
+    await inspector.keepUntaggedToggle.assertExists("The toolbar button should bring it back.")
   }
 
-  func testCustomNameRenamesOnlyThatFilesOutput() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `renames only the output of the file given a custom name`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
 
-    window.showOverride().setCustomName("Interstellar (trimmed)")
+    await window.showOverride().setCustomName("Interstellar (trimmed)")
 
-    XCTAssertTrue(
-      window.destination.waitFor(
+    try #require(
+      await window.destination.waitFor(
         NSPredicate(format: "value BEGINSWITH %@", "Interstellar (trimmed)")
       ),
       "Naming the file should rename the output it is queued to write."

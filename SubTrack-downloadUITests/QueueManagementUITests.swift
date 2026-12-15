@@ -1,64 +1,66 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Destination, multi-queue workspace, and removing items.
-nonisolated final class QueueManagementUITests: XCTestCase {
-  override func setUp() { continueAfterFailure = false }
-}
-
 @MainActor
-extension QueueManagementUITests {
-  func testChangeDestination() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    MainWindowScreen(app: app).waitUntilLoaded()
+struct `Queue management` {
+  @Test
+  func `changes the destination`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    await MainWindowScreen(app: app).waitUntilLoaded()
 
     app.buttons["destination.change"].click()
 
     // The destination bar now shows the chosen fixture folder's path.
-    XCTAssertTrue(
-      app.descendant(id: "destination.path").waitFor(
+    try #require(
+      await app.descendant(id: "destination.path").waitFor(
         NSPredicate(format: "value CONTAINS %@", "UITestFixtures/destination")
       ),
       "The destination bar should show the chosen folder."
     )
   }
 
-  func testCreateAndDeleteQueue() {
-    let app = SubTrack.launch(state: .empty)
-    MainWindowScreen(app: app).waitUntilLoaded()
-    let sidebar = SidebarScreen(app: app).ensureVisible()
-    sidebar.assertQueueExists(named: "Queue 1")
+  @Test
+  func `creates and deletes a queue`() async throws {
+    let app = await SubTrack.launch(state: .empty)
+    await MainWindowScreen(app: app).waitUntilLoaded()
+    let sidebar = await SidebarScreen(app: app).ensureVisible()
+    await sidebar.assertQueueExists(named: "Queue 1")
 
     // New Queue (⌘N) creates and selects "Queue 2".
     sidebar.newQueue()
-    sidebar.assertQueueExists(named: "Queue 2")
-    XCTAssertEqual(sidebar.queueRowCount, 2)
+    await sidebar.assertQueueExists(named: "Queue 2")
+    try #require(sidebar.queueRowCount == 2)
 
     // Delete the selected (empty) queue; an empty queue deletes without a prompt.
-    sidebar.deleteSelectedQueue()
-    sidebar.assertQueueGone(named: "Queue 2")
-    XCTAssertEqual(sidebar.queueRowCount, 1)
+    await sidebar.deleteSelectedQueue()
+    await sidebar.assertQueueGone(named: "Queue 2")
+    try #require(sidebar.queueRowCount == 1)
   }
 
-  func testRemoveSelectedItem() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `removes the selected item`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
 
     app.typeKey(.delete, modifierFlags: [])
 
-    window.assertEmptyStateVisible()
+    await window.assertEmptyStateVisible()
   }
 
-  func testClearCompleted() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    window.startAll()
-    window.assertItemFinished()
+  @Test
+  func `clears completed items`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await window.startAll()
+    await window.assertItemFinished()
 
-    app.clickMenuItem("Clear Completed", in: "Queue")
+    await app.clickMenuItem("Clear Completed", in: "Queue")
 
-    window.assertEmptyStateVisible()
+    await window.assertEmptyStateVisible()
   }
 
   // MARK: - The workspace
@@ -68,28 +70,30 @@ extension QueueManagementUITests {
    what the window is showing. Only "Movies" is seeded with a file, which is
    what makes the switch observable.
    */
-  func testSelectingAQueueSwapsItsContents() {
-    let app = SubTrack.launch(state: .multiQueue)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    let sidebar = SidebarScreen(app: app).ensureVisible()
-    window.assertEmptyStateVisible()
+  @Test
+  func `swaps the contents when a queue is selected`() async {
+    let app = await SubTrack.launch(state: .multiQueue)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    let sidebar = await SidebarScreen(app: app).ensureVisible()
+    await window.assertEmptyStateVisible()
 
-    sidebar.selectQueue(named: "Movies")
-    window.assertRow(named: "Interstellar.mkv")
+    await sidebar.selectQueue(named: "Movies")
+    await window.assertRow(named: "Interstellar.mkv")
 
-    sidebar.selectQueue(named: "TV Shows")
-    window.assertEmptyStateVisible()
+    await sidebar.selectQueue(named: "TV Shows")
+    await window.assertEmptyStateVisible()
   }
 
-  func testNewQueueFromSidebarButton() {
-    let app = SubTrack.launch(state: .empty)
-    MainWindowScreen(app: app).waitUntilLoaded()
-    let sidebar = SidebarScreen(app: app).ensureVisible()
+  @Test
+  func `creates a queue from the sidebar button`() async throws {
+    let app = await SubTrack.launch(state: .empty)
+    await MainWindowScreen(app: app).waitUntilLoaded()
+    let sidebar = await SidebarScreen(app: app).ensureVisible()
 
-    sidebar.newQueueFromButton()
+    await sidebar.newQueueFromButton()
 
-    sidebar.assertQueueExists(named: "Queue 2")
-    XCTAssertEqual(sidebar.queueRowCount, 2)
+    await sidebar.assertQueueExists(named: "Queue 2")
+    try #require(sidebar.queueRowCount == 2)
   }
 
   // Renaming a queue is not UI-tested: the inline rename `TextField` in a `List`
@@ -99,45 +103,48 @@ extension QueueManagementUITests {
 
   /**
    Deleting a queue that still has work in it would cancel that work, so it
-   asks first — unlike the empty queue in `testCreateAndDeleteQueue`, which
+   asks first — unlike the empty queue in "creates and deletes a queue", which
    goes without a prompt.
    */
-  func testDeletingAQueueWithWorkAsksFirst() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    MainWindowScreen(app: app).waitUntilLoaded()
-    let sidebar = SidebarScreen(app: app).ensureVisible()
+  @Test
+  func `asks before deleting a queue with work in it`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    await MainWindowScreen(app: app).waitUntilLoaded()
+    let sidebar = await SidebarScreen(app: app).ensureVisible()
     // A second queue, so deleting the seeded one leaves something behind: the
     // workspace always holds at least one queue and would otherwise replace it
     // with a fresh "Queue 1", which reads exactly like a deletion that failed.
     sidebar.newQueue()
-    sidebar.selectQueue(named: "Queue 1")
+    await sidebar.selectQueue(named: "Queue 1")
 
-    sidebar.deleteSelectedQueue()
+    await sidebar.deleteSelectedQueue()
 
-    sidebar.assertDeletionConfirmationShown()
-    sidebar.confirmQueueDeletion()
-    sidebar.assertQueueGone(named: "Queue 1")
-    sidebar.assertQueueExists(named: "Queue 2")
+    await sidebar.assertDeletionConfirmationShown()
+    await sidebar.confirmQueueDeletion()
+    await sidebar.assertQueueGone(named: "Queue 1")
+    await sidebar.assertQueueExists(named: "Queue 2")
   }
 
   // MARK: - Row actions
 
-  func testRowMenuStartsAnItem() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `starts an item from its row menu`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.rowMenu("Start", on: "Interstellar.mkv")
+    await window.rowMenu("Start", on: "Interstellar.mkv")
 
-    window.assertItemFinished()
+    await window.assertItemFinished()
   }
 
-  func testRowMenuRemovesAnItem() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `removes an item from its row menu`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.rowMenu("Remove", on: "Interstellar.mkv")
+    await window.rowMenu("Remove", on: "Interstellar.mkv")
 
-    window.assertEmptyStateVisible()
+    await window.assertEmptyStateVisible()
   }
 
   /**
@@ -145,19 +152,20 @@ extension QueueManagementUITests {
    test above, whose item is merely ready, gets the plain name. The encode is
    stalled long enough for the menu to be read while it is still in flight.
    */
-  func testRowMenuNamesTheCancellationForARunningItem() {
-    let app = SubTrack.launch(state: .oneReadyItem, stepDelayMilliseconds: 1500)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    window.startAll()
+  @Test
+  func `names the cancellation in the row menu of a running item`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem, stepDelayMilliseconds: 1500)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await window.startAll()
 
-    window.rowNamed("Interstellar.mkv")
+    await window.rowNamed("Interstellar.mkv")
       .assertExists("The queue should hold the seeded item.")
       .rightClick()
 
-    app.menuItems["Cancel and Remove"]
+    await app.menuItems["Cancel and Remove"]
       .assertExists("An encoding item's removal should name the cancellation.")
-    XCTAssertFalse(
-      app.menuItems["Remove"].exists,
+    try #require(
+      !(app.menuItems["Remove"].exists),
       "The plain name must not be offered while the item is encoding."
     )
   }
@@ -167,35 +175,38 @@ extension QueueManagementUITests {
    being inspected. The probe is stalled far longer than the test needs so the
    transient state can't be raced.
    */
-  func testRowMenuRescansAnItem() {
-    let app = SubTrack.launch(state: .oneReadyItem, probeDelayMilliseconds: 120_000)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `rescans an item from its row menu`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem, probeDelayMilliseconds: 120_000)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.rowMenu("Re-scan", on: "Interstellar.mkv")
+    await window.rowMenu("Re-scan", on: "Interstellar.mkv")
 
-    app.descendant(id: "queue.status.probing")
+    await app.descendant(id: "queue.status.probing")
       .assertExists("A re-scanned item should report being inspected.")
   }
 
-  func testCancelAllViaKeyboardCommand() {
-    let app = SubTrack.launch(state: .oneReadyItem, stepDelayMilliseconds: 1500)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    window.startAll()
+  @Test
+  func `cancels everything with the keyboard command`() async throws {
+    let app = await SubTrack.launch(state: .oneReadyItem, stepDelayMilliseconds: 1500)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await window.startAll()
 
     window.cancelAllViaKeyboard()
 
-    window.assertNotRunning()
-    XCTAssertFalse(window.doneStatus.exists, "A cancelled item must not report as finished.")
+    await window.assertNotRunning()
+    try #require(!window.doneStatus.exists, "A cancelled item must not report as finished.")
   }
 
-  func testStartSelectedViaKeyboardCommand() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `starts the selection with the keyboard command`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Interstellar.mkv").click()
 
     window.startSelectedViaKeyboard()
 
-    window.assertItemFinished()
+    await window.assertItemFinished()
   }
 
   /**
@@ -208,19 +219,24 @@ extension QueueManagementUITests {
    longer than finding the sheet and its button takes on any runner, and
    cancelling ends it within a second.
    */
-  func testIngestSheetReportsAndCancelsAFolderAdd() {
-    let app = SubTrack.launch(state: .empty, largeFolderSize: 400, ingestPauseMilliseconds: 1000)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `reports and cancels a folder add in the ingest sheet`() async {
+    let app = await SubTrack.launch(
+      state: .empty,
+      largeFolderSize: 400,
+      ingestPauseMilliseconds: 1000
+    )
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
     window.addFolder()
 
-    window.ingestSheet.assertExists("Adding a large folder should report its progress.")
+    await window.ingestSheet.assertExists("Adding a large folder should report its progress.")
     // The sheet's own button, not `ingest.cancel`: an identifier on a Button
     // inside a SwiftUI sheet doesn't reach the accessibility tree.
-    app.sheets.firstMatch.buttons.firstMatch
+    await app.sheets.firstMatch.buttons.firstMatch
       .assertExists("The ingest sheet has no Cancel button.")
       .click()
 
-    window.ingestSheet.assertHidden("Cancelling the ingest should dismiss its sheet.")
+    await window.ingestSheet.assertHidden("Cancelling the ingest should dismiss its sheet.")
   }
 }

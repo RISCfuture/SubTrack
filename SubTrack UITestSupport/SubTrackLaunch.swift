@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
@@ -19,7 +21,7 @@ enum SubTrack {
     windowSize: CGSize? = nil,
     ffmpegFolder: FFmpegFolder = .missing,
     storage: Storage = .working
-  ) -> XCUIApplication {
+  ) async -> XCUIApplication {
     let app = XCUIApplication()
     // Every switch carries a value, including the bare-looking `-uiTesting`. The
     // argument domain reads the token after a `-key` as that key's value, so a
@@ -55,7 +57,7 @@ enum SubTrack {
     }
     // The toolbar's Add control is present whether the queue is empty or populated,
     // so it's the stable "window is up" signal.
-    app.launchAndWaitUntilReady(readyElement: { $0.descendant(id: "toolbar.add") })
+    await app.launchAndWaitUntilReady(readyElement: { $0.descendant(id: "toolbar.add") })
     return app
   }
 

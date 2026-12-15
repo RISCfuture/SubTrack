@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUIPromoKit
 import XCUITestKit
 
@@ -7,7 +9,7 @@ import XCUITestKit
  the order the page shows them.
 
  Runs only under `promokit mac-stills`, which sets `PROMO_LOCALE`; anywhere
- else the class skips. A machine whose display, accent colour, or accessibility
+ else the suite skips. A machine whose display, accent colour, or accessibility
  settings would change what is drawn skips it too.
 
  Each still is attached to the result bundle under its name, which
@@ -17,7 +19,8 @@ import XCUITestKit
  it, a file overriding them, and the queues that hold the work. Every shot
  after the first highlights the part of the window its caption is about.
  */
-nonisolated final class MacStoreScreenshots: XCTestCase {
+@MainActor
+struct MacStoreScreenshots: ScreenshotCapturing {
   /**
    The window every main-window shot is taken in: the sidebar, the table, and
    the inspector side by side, short enough to leave room for a caption above
@@ -34,37 +37,32 @@ nonisolated final class MacStoreScreenshots: XCTestCase {
   /// The remux the inspector is opened on, seeded by the harness's `appStore` state.
   private static let featuredFile = "Nightjar (2019).mkv"
 
-  private var app: XCUIApplication?
-
-  /// Main-actor isolated because the capture preconditions read `NSScreen` and `NSWorkspace`.
-  @MainActor
-  override func setUp() async throws {
-    continueAfterFailure = false
-    try XCTSkipUnless(
-      ProcessInfo.processInfo.environment[PromoLaunch.localeVariable] != nil,
-      "Only `promokit mac-stills` captures the Mac App Store stills."
-    )
-    try XCTSkipUnless(
-      ScreenshotPreconditions.machineCanCapture,
-      "App Store screenshots need a capture-ready Mac: \(ScreenshotPreconditions.unmetRequirement)."
-    )
-  }
-
-  @MainActor
-  override func tearDown() async throws {
-    app?.terminate()
+  init() throws {
+    if ProcessInfo.processInfo.environment[PromoLaunch.localeVariable] == nil {
+      try Test.cancel("Only `promokit mac-stills` captures the Mac App Store stills.")
+    }
+    if !ScreenshotPreconditions.machineCanCapture {
+      try Test.cancel(
+        "App Store screenshots need a capture-ready Mac: \(ScreenshotPreconditions.unmetRequirement)."
+      )
+    }
   }
 }
 
 @MainActor
 extension MacStoreScreenshots {
   /// Every shot, taken in one launch: they are all of the same seeded queue.
-  func testCaptureStills() async throws {
-    let app = SubTrack.launch(state: .appStore, appearance: .dark, windowSize: Self.windowSize)
-    self.app = app
+  @Test
+  func captureStills() async throws {
+    let app = await SubTrack.launch(
+      state: .appStore,
+      appearance: .dark,
+      windowSize: Self.windowSize
+    )
+    defer { app.terminate() }
     let mainWindow = app.windows["SubTrack"]
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    SidebarScreen(app: app).ensureVisible().selectQueue(named: "Movies")
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await SidebarScreen(app: app).ensureVisible().selectQueue(named: "Movies")
 
     try await capturePlan(of: window, mainWindow)
     try await captureRules(of: window, mainWindow)
@@ -78,17 +76,16 @@ extension MacStoreScreenshots {
    below shows what is being kept.
    */
   private func capturePlan(of window: MainWindowScreen, _ mainWindow: XCUIElement) async throws {
-    window.rowNamed(Self.featuredFile)
+    await window.rowNamed(Self.featuredFile)
       .assertExists("Expected a queue row for “\(Self.featuredFile)”.")
       .click()
-    window.showPreview().selectPreviewTrack(1)
+    await window.showPreview().selectPreviewTrack(1)
     parkPointer(in: window.app)
     try await PromoStill.capture(
       "plan",
       of: mainWindow,
       ownedBy: Self.bundleIdentifier,
-      settlingWithin: Self.settleLimit,
-      in: self
+      settlingWithin: Self.settleLimit
     )
   }
 
@@ -101,8 +98,7 @@ extension MacStoreScreenshots {
       of: mainWindow,
       ownedBy: Self.bundleIdentifier,
       highlighting: [[rules.languagesRow]],
-      settlingWithin: Self.settleLimit,
-      in: self
+      settlingWithin: Self.settleLimit
     )
   }
 
@@ -113,16 +109,15 @@ extension MacStoreScreenshots {
   private func captureOverride(of window: MainWindowScreen, _ mainWindow: XCUIElement) async throws
   {
     let override = window.showOverride()
-    override.selectTrack(2)
-    XCTAssertFalse(override.toggleInclude(), "The commentary should start out dropped.")
+    await override.selectTrack(2)
+    try #require(await !override.toggleInclude(), "The commentary should start out dropped.")
     parkPointer(in: window.app)
     try await PromoStill.capture(
       "override",
       of: mainWindow,
       ownedBy: Self.bundleIdentifier,
       highlighting: [[override.trackPicker], [override.includeToggle]],
-      settlingWithin: Self.settleLimit,
-      in: self
+      settlingWithin: Self.settleLimit
     )
   }
 
@@ -133,14 +128,13 @@ extension MacStoreScreenshots {
   private func captureQueues(of window: MainWindowScreen, _ mainWindow: XCUIElement) async throws {
     window.showRules()
     PresetsScreen(app: window.app).openMenu()
-    assertOpenMenuFits(inside: mainWindow)
+    await assertOpenMenuFits(inside: mainWindow)
     try await PromoStill.capture(
       "queues",
       of: mainWindow,
       ownedBy: Self.bundleIdentifier,
-      highlighting: [[SidebarScreen(app: window.app).queueList], [window.app.openMenu()]],
-      settlingWithin: Self.settleLimit,
-      in: self
+      highlighting: [[SidebarScreen(app: window.app).queueList], [await window.app.openMenu()]],
+      settlingWithin: Self.settleLimit
     )
     window.app.typeKey(.escape, modifierFlags: [])
   }

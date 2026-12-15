@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
@@ -22,10 +24,10 @@ struct SidebarScreen {
    window size. Idempotent: only clicks "Show Sidebar" when the list is hidden.
    */
   @discardableResult
-  func ensureVisible() -> Self {
-    if !(queueList.exists || queueList.wait(scaledSeconds: 2)) {
+  func ensureVisible() async -> Self {
+    if !queueList.exists, !(await queueList.wait(scaledSeconds: 2)) {
       app.buttons["Show Sidebar"].click()
-      queueList.assertExists("The sidebar never appeared.")
+      await queueList.assertExists("The sidebar never appeared.")
     }
     return self
   }
@@ -38,30 +40,30 @@ struct SidebarScreen {
 
   /// Creates a queue with the sidebar's own bottom-bar button rather than ⌘N.
   @discardableResult
-  func newQueueFromButton() -> Self {
-    app.descendant(id: "sidebar.newQueue")
+  func newQueueFromButton() async -> Self {
+    await app.descendant(id: "sidebar.newQueue")
       .assertExists("The sidebar's New Queue button is missing.")
       .click()
     return self
   }
 
   @discardableResult
-  func selectQueue(named name: String) -> Self {
-    row(named: name).assertExists("Expected a queue named “\(name)”.").click()
+  func selectQueue(named name: String) async -> Self {
+    await row(named: name).assertExists("Expected a queue named “\(name)”.").click()
     return self
   }
 
   /// Confirms the dialog shown when deleting a queue that still has work in it.
   @discardableResult
-  func confirmQueueDeletion() -> Self {
-    app.sheets.firstMatch.buttons["Delete Queue"]
+  func confirmQueueDeletion() async -> Self {
+    await app.sheets.firstMatch.buttons["Delete Queue"]
       .assertExists("The delete-queue confirmation never appeared.")
       .click()
     return self
   }
 
-  func assertDeletionConfirmationShown() {
-    app.sheets.firstMatch
+  func assertDeletionConfirmationShown() async {
+    await app.sheets.firstMatch
       .assertExists("Deleting a queue with unfinished work should ask first.")
   }
 
@@ -70,8 +72,8 @@ struct SidebarScreen {
    with no unfinished work, which delete without a confirmation dialog.
    */
   @discardableResult
-  func deleteSelectedQueue() -> Self {
-    app.clickMenuItem("Delete Queue", in: "File")
+  func deleteSelectedQueue() async -> Self {
+    await app.clickMenuItem("Delete Queue", in: "File")
     return self
   }
 
@@ -81,11 +83,11 @@ struct SidebarScreen {
 
   // MARK: - Assertions
 
-  func assertQueueExists(named name: String) {
-    row(named: name).assertExists("Expected a queue named “\(name)”.")
+  func assertQueueExists(named name: String) async {
+    await row(named: name).assertExists("Expected a queue named “\(name)”.")
   }
 
-  func assertQueueGone(named name: String) {
-    row(named: name).assertHidden("Queue “\(name)” should be gone.")
+  func assertQueueGone(named name: String) async {
+    await row(named: name).assertHidden("Queue “\(name)” should be gone.")
   }
 }

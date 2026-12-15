@@ -563,7 +563,7 @@
        No row is left `.probing`, and none may be. That status draws an
        indeterminate spinner, which never stops turning and so never lets two
        captures of the window come out identical — the stability check
-       ``XCTestCase/waitForStableImage(of:)`` waits for would time out rather
+       ``ScreenshotCapturing/waitForStableImage(of:sourceLocation:)`` waits for would time out rather
        than settle. A run part-way through is shown by the `.running` row's
        determinate ring instead, which holds still at the fraction it is given.
        */

@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
@@ -63,8 +65,8 @@ struct MainWindowScreen {
   // MARK: - Landing
 
   @discardableResult
-  func waitUntilLoaded() -> Self {
-    XCTAssertTrue(queueContent.wait(), "The main queue window never appeared.")
+  func waitUntilLoaded() async -> Self {
+    #expect(await queueContent.wait(), "The main queue window never appeared.")
     return self
   }
 
@@ -97,8 +99,8 @@ struct MainWindowScreen {
    static texts sharing it.
    */
   @discardableResult
-  func addFilesFromEmptyState() -> Self {
-    app.buttons["queue.emptyState"]
+  func addFilesFromEmptyState() async -> Self {
+    await app.buttons["queue.emptyState"]
       .assertExists("The empty state's Add button never appeared.")
       .click()
     return self
@@ -113,21 +115,21 @@ struct MainWindowScreen {
    ingests the fixtures instead of showing the menu.
    */
   @discardableResult
-  func openAddMenu() -> Self {
-    app.descendant(id: "toolbar.add")
+  func openAddMenu() async -> Self {
+    await app.descendant(id: "toolbar.add")
       .assertExists("The toolbar’s Add control is missing.")
       .coordinate(withNormalizedOffset: Self.addMenuArrow)
       .click()
-    app.openMenu()
+    await app.openMenu()
     return self
   }
 
   // MARK: - Running
 
   @discardableResult
-  func startAll() -> Self {
-    let button = startAllButton.assertExists("Start All never appeared.")
-    XCTAssertTrue(button.isEnabled, "Start All should be enabled once an item is ready.")
+  func startAll() async -> Self {
+    let button = await startAllButton.assertExists("Start All never appeared.")
+    #expect(button.isEnabled, "Start All should be enabled once an item is ready.")
     button.click()
     return self
   }
@@ -160,9 +162,9 @@ struct MainWindowScreen {
    selection-wide row action is driven.
    */
   @discardableResult
-  func rowMenu(_ item: String, on name: String) -> Self {
-    rowNamed(name).assertExists("Expected a queue row for “\(name)”.").rightClick()
-    app.menuItems[item].firstMatch
+  func rowMenu(_ item: String, on name: String) async -> Self {
+    await rowNamed(name).assertExists("Expected a queue row for “\(name)”.").rightClick()
+    await app.menuItems[item].firstMatch
       .assertExists("“\(item)” isn’t offered by the row menu.")
       .click()
     return self
@@ -185,8 +187,8 @@ struct MainWindowScreen {
 
   /// Hides or shows the inspector with the toolbar button rather than ⌘⌥I.
   @discardableResult
-  func toggleInspectorFromToolbar() -> Self {
-    toggleInspectorButton.assertExists("The inspector toolbar button is missing.").click()
+  func toggleInspectorFromToolbar() async -> Self {
+    await toggleInspectorButton.assertExists("The inspector toolbar button is missing.").click()
     return self
   }
 
@@ -195,8 +197,8 @@ struct MainWindowScreen {
    identifier matches several elements, so the tab is chosen by its label.
    */
   @discardableResult
-  func showTabFromPicker(_ name: String) -> InspectorScreen {
-    inspectorModePicker.firstMatch
+  func showTabFromPicker(_ name: String) async -> InspectorScreen {
+    await inspectorModePicker.firstMatch
       .assertExists("The inspector mode picker isn’t shown.")
       .radioButtons[name]
       .assertExists("The “\(name)” inspector tab isn’t offered.")
@@ -212,32 +214,38 @@ struct MainWindowScreen {
 
   // MARK: - Assertions
 
-  func assertEmptyStateVisible() {
-    emptyState.assertExists("Expected the empty-queue state.")
-    XCTAssertFalse(startAllButton.isEnabled, "Start All should be disabled with an empty queue.")
+  func assertEmptyStateVisible() async {
+    await emptyState.assertExists("Expected the empty-queue state.")
+    #expect(!startAllButton.isEnabled, "Start All should be disabled with an empty queue.")
   }
 
-  func assertRow(named name: String) {
-    rowNamed(name).assertExists("Expected a queue row for “\(name)”.")
+  func assertRow(named name: String) async {
+    await rowNamed(name).assertExists("Expected a queue row for “\(name)”.")
   }
 
-  func assertItemFinished() {
-    doneStatus.assertExists("Expected an item to finish.", timeout: ScaledTimeouts.slowElement)
+  func assertItemFinished() async {
+    await doneStatus.assertExists(
+      "Expected an item to finish.",
+      timeout: ScaledTimeouts.slowElement
+    )
   }
 
-  func assertItemFailed() {
-    failedStatus.assertExists("Expected an item to fail.", timeout: ScaledTimeouts.slowElement)
+  func assertItemFailed() async {
+    await failedStatus.assertExists(
+      "Expected an item to fail.",
+      timeout: ScaledTimeouts.slowElement
+    )
   }
 
-  func assertNotRunning() {
-    XCTAssertTrue(
-      cancelButton.waitFor(NSPredicate(format: "isEnabled == false")),
+  func assertNotRunning() async {
+    #expect(
+      await cancelButton.waitFor(NSPredicate(format: "isEnabled == false")),
       "Expected the run to stop (Cancel becomes disabled)."
     )
   }
 
-  func assertRowGone(named name: String) {
-    rowNamed(name).assertHidden("Queue row “\(name)” should be gone.")
+  func assertRowGone(named name: String) async {
+    await rowNamed(name).assertHidden("Queue row “\(name)” should be gone.")
   }
 
   /**
@@ -245,10 +253,10 @@ struct MainWindowScreen {
    so a one-item queue reads "1 item" — matching "1 items" would only ever pass
    against a bar that had lost its plural rule.
    */
-  func assertItemCount(_ count: Int) {
+  func assertItemCount(_ count: Int) async {
     let expected = count == 1 ? "1 item" : "\(count) items"
-    XCTAssertTrue(
-      statusSummary.waitFor(NSPredicate(format: "value BEGINSWITH %@", expected)),
+    #expect(
+      await statusSummary.waitFor(NSPredicate(format: "value BEGINSWITH %@", expected)),
       "Expected the status bar to report “\(expected)”, got “\(summaryValue)”."
     )
   }

@@ -1,4 +1,5 @@
-import XCTest
+import Testing
+import XCUIAutomation
 
 /**
  Asserts the App Store build gates off the features App-Store policy forbids —
@@ -6,37 +7,36 @@ import XCTest
  the downloadable build. The full flow behaviour is covered by the download
  suite; this asserts only the differences.
  */
-nonisolated final class MASGatingUITests: XCTestCase {
-  override func setUp() { continueAfterFailure = false }
-}
-
 @MainActor
-extension MASGatingUITests {
-  func testFFmpegLocationIsLocked() {
-    let app = SubTrack.launch()
-    let settings = MASSettingsScreen(app: app).open()
-    settings.showTab("FFmpeg")
+struct `App Store gating` {
+  @Test
+  func `locks the FFmpeg location`() async {
+    let app = await SubTrack.launch()
+    let settings = await MASSettingsScreen(app: app).open()
+    await settings.showTab("FFmpeg")
 
     // The App Store build replaces the custom-location controls with a link to
     // the downloadable build; the download build shows no such link here.
-    settings.assertVisible("settings.fullVersionHelp")
-    settings.assertAbsent("settings.ffmpegChoose")
+    await settings.assertVisible("settings.fullVersionHelp")
+    await settings.assertAbsent("settings.ffmpegChoose")
   }
 
-  func testCLIInstallIsUnavailable() {
-    let app = SubTrack.launch()
-    let settings = MASSettingsScreen(app: app).open()
-    settings.showTab("CLI")
+  @Test
+  func `makes the CLI install unavailable`() async {
+    let app = await SubTrack.launch()
+    let settings = await MASSettingsScreen(app: app).open()
+    await settings.showTab("CLI")
 
-    settings.assertVisible("settings.fullVersionHelp")
-    settings.assertAbsent("settings.cliInstall")
+    await settings.assertVisible("settings.fullVersionHelp")
+    await settings.assertAbsent("settings.cliInstall")
   }
 
-  func testCodecSetShowsFullVersionLink() {
-    let app = SubTrack.launch()
-    let settings = MASSettingsScreen(app: app).open()
-    settings.showTab("Encoding")
+  @Test
+  func `links the codec set to the full version`() async {
+    let app = await SubTrack.launch()
+    let settings = await MASSettingsScreen(app: app).open()
+    await settings.showTab("Encoding")
 
-    settings.assertVisible("settings.fullVersionHelp")
+    await settings.assertVisible("settings.fullVersionHelp")
   }
 }

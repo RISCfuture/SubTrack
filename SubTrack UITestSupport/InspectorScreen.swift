@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
@@ -61,8 +63,8 @@ struct InspectorScreen {
    clicking its row, which is what a reader does to it.
    */
   @discardableResult
-  func selectPreviewTrack(_ streamIndex: Int) -> Self {
-    app.staticTexts["preview.language.\(streamIndex)"]
+  func selectPreviewTrack(_ streamIndex: Int) async -> Self {
+    await app.staticTexts["preview.language.\(streamIndex)"]
       .assertExists("Track \(streamIndex) has no row in the preview table.")
       .click()
     return self
@@ -73,8 +75,8 @@ struct InspectorScreen {
    shows it: a position, or an em dash for a track the run drops. Addressed by
    source stream index, which is stable however the plan reorders the rows.
    */
-  func previewPosition(ofTrack streamIndex: Int) -> String {
-    let cell = app.staticTexts["preview.number.\(streamIndex)"]
+  func previewPosition(ofTrack streamIndex: Int) async -> String {
+    let cell = await app.staticTexts["preview.number.\(streamIndex)"]
       .assertExists("Track \(streamIndex) has no row in the preview table.")
     return (cell.value as? String) ?? ""
   }
@@ -90,15 +92,15 @@ struct InspectorScreen {
    handles it whatever AppKit calls it.
    */
   @discardableResult
-  func reveal(_ identifier: String) -> Self {
-    let pane = app.descendant(id: "inspector.pane")
+  func reveal(_ identifier: String) async -> Self {
+    let pane = await app.descendant(id: "inspector.pane")
       .assertExists("The inspector pane isn’t shown.")
     let target = app.descendant(id: identifier)
     for _ in 0..<Self.revealScrollLimit {
       if target.exists, target.isHittable { return self }
       pane.scroll(byDeltaX: 0, deltaY: Self.revealScrollStep)
     }
-    XCTAssertTrue(
+    #expect(
       target.exists && target.isHittable,
       "“\(identifier)” never scrolled into view."
     )
@@ -107,8 +109,8 @@ struct InspectorScreen {
 
   /// Adds a token to the end of the output-name format by clicking its chip.
   @discardableResult
-  func addNameToken(_ token: String) -> Self {
-    app.descendant(id: "rules.nameToken.\(token)")
+  func addNameToken(_ token: String) async -> Self {
+    await app.descendant(id: "rules.nameToken.\(token)")
       .assertExists("The “\(token)” name token isn’t offered.")
       .click()
     return self
@@ -120,9 +122,9 @@ struct InspectorScreen {
    is stable however the plan reorders them.
    */
   @discardableResult
-  func selectTrack(_ index: Int) -> Self {
-    trackPicker.assertExists("The track picker isn’t shown.").click()
-    app.menuItems
+  func selectTrack(_ index: Int) async -> Self {
+    await trackPicker.assertExists("The track picker isn’t shown.").click()
+    await app.menuItems
       .matching(NSPredicate(format: "title BEGINSWITH %@", "\(index) · "))
       .firstMatch
       .assertExists("Track \(index) isn’t offered by the picker.")
@@ -135,8 +137,8 @@ struct InspectorScreen {
    on beforehand, so a test can assert the plan moved in the matching direction.
    */
   @discardableResult
-  func toggleInclude() -> Bool {
-    let toggle = includeToggle.assertExists("The track include toggle isn’t shown.")
+  func toggleInclude() async -> Bool {
+    let toggle = await includeToggle.assertExists("The track include toggle isn’t shown.")
     let wasOn = toggle.isOn
     toggle.click()
     return wasOn
@@ -152,8 +154,8 @@ struct InspectorScreen {
    the click, so clicking the element's centre lands on empty space beside the
    title and selects nothing.
    */
-  private func clickRadio(_ identifier: String, _ message: String) {
-    app.descendant(id: identifier)
+  private func clickRadio(_ identifier: String, _ message: String) async {
+    await app.descendant(id: identifier)
       .assertExists(message)
       .coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
       .withOffset(CGVector(dx: 8, dy: 0))
@@ -161,11 +163,11 @@ struct InspectorScreen {
   }
 
   @discardableResult
-  func setCustomName(_ name: String) -> Self {
+  func setCustomName(_ name: String) async -> Self {
     // By identifier, not label: SwiftUI prefixes the Picker's own label onto each
     // option, so this radio button's label is "File name, Use custom name:".
-    clickRadio("override.useCustomName", "The custom-name option isn’t offered.")
-    let field = customNameField.assertExists("The custom-name field isn’t shown.")
+    await clickRadio("override.useCustomName", "The custom-name option isn’t offered.")
+    let field = await customNameField.assertExists("The custom-name field isn’t shown.")
     field.click()
     field.typeKey("a", modifierFlags: .command)
     field.typeText(name)
@@ -173,23 +175,23 @@ struct InspectorScreen {
   }
 
   @discardableResult
-  func setKeepUntagged(_ on: Bool) -> Self {
-    let toggle = keepUntaggedToggle.assertExists("Keep-untagged toggle not found.")
+  func setKeepUntagged(_ on: Bool) async -> Self {
+    let toggle = await keepUntaggedToggle.assertExists("Keep-untagged toggle not found.")
     if toggle.isOn != on { toggle.click() }
     return self
   }
 
   /// Hands the file's name back to the queue's format.
   @discardableResult
-  func useDefaultName() -> Self {
-    clickRadio("override.useDefaultName", "The default-name option isn’t offered.")
+  func useDefaultName() async -> Self {
+    await clickRadio("override.useDefaultName", "The default-name option isn’t offered.")
     return self
   }
 
   /// Drops this file's own track overrides, returning it to the queue's rules.
   @discardableResult
-  func resetToRules() -> Self {
-    resetButton.assertExists("The reset-to-rules button isn’t shown.").click()
+  func resetToRules() async -> Self {
+    await resetButton.assertExists("The reset-to-rules button isn’t shown.").click()
     return self
   }
 
@@ -200,8 +202,8 @@ struct InspectorScreen {
    are addressed as `rules.languages.…`, so everything below assumes it is open.
    */
   @discardableResult
-  func openLanguages() -> Self {
-    app.descendant(id: "rules.languages.edit")
+  func openLanguages() async -> Self {
+    await app.descendant(id: "rules.languages.edit")
       .assertExists("The languages Edit button isn’t shown.")
       .click()
     return self
@@ -209,18 +211,18 @@ struct InspectorScreen {
 
   /// Appends `code` through the editor's `+` menu, typing it as an "Other" entry.
   @discardableResult
-  func addLanguage(_ code: String) -> Self {
-    app.descendant(id: "rules.languages.add")
+  func addLanguage(_ code: String) async -> Self {
+    await app.descendant(id: "rules.languages.add")
       .assertExists("The languages + menu isn’t shown.")
       .click()
-    app.menuItems["Other"].firstMatch.assertExists("The + menu has no “Other” item.").click()
+    await app.menuItems["Other"].firstMatch.assertExists("The + menu has no “Other” item.").click()
     app.typeText(code)
     return self
   }
 
   @discardableResult
-  func removeLanguage(_ code: String) -> Self {
-    app.descendant(id: "rules.languages.remove.\(code)")
+  func removeLanguage(_ code: String) async -> Self {
+    await app.descendant(id: "rules.languages.remove.\(code)")
       .assertExists("No “\(code)” row to remove.")
       .click()
     return self
@@ -232,30 +234,30 @@ struct InspectorScreen {
    view.
    */
   @discardableResult
-  func browseForLanguage(_ code: String, searching query: String) -> Self {
-    app.descendant(id: "rules.languages.add")
+  func browseForLanguage(_ code: String, searching query: String) async -> Self {
+    await app.descendant(id: "rules.languages.add")
       .assertExists("The languages + menu isn’t shown.")
       .click()
-    app.menuItems["Browse Languages…"].firstMatch
+    await app.menuItems["Browse Languages…"].firstMatch
       .assertExists("The + menu has no language browser.")
       .click()
-    let search = app.descendant(id: "language.search")
+    let search = await app.descendant(id: "language.search")
       .assertExists("The language browser never appeared.")
     search.click()
     search.typeText(query)
-    app.descendant(id: "language.row.\(code)")
+    await app.descendant(id: "language.row.\(code)")
       .assertExists("“\(code)” isn’t listed for “\(query)”.")
       .click()
     return self
   }
 
-  func assertLanguageRow(_ code: String) {
-    app.descendant(id: "rules.languages.row.\(code)")
+  func assertLanguageRow(_ code: String) async {
+    await app.descendant(id: "rules.languages.row.\(code)")
       .assertExists("Expected a “\(code)” row in the languages editor.")
   }
 
-  func assertNoLanguageRow(_ code: String) {
-    app.descendant(id: "rules.languages.row.\(code)")
+  func assertNoLanguageRow(_ code: String) async {
+    await app.descendant(id: "rules.languages.row.\(code)")
       .assertHidden("The “\(code)” row should be gone.")
   }
 }

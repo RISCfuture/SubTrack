@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
@@ -7,12 +9,8 @@ import XCUITestKit
  output silent, two files that would be written to one path — and the one that
  is about no file at all, a store the app cannot write.
  */
-nonisolated final class WarningStatesUITests: XCTestCase {
-  override func setUp() { continueAfterFailure = false }
-}
-
 @MainActor
-extension WarningStatesUITests {
+struct `Warning states` {
   /**
    A deleted source is flagged on its row without the user doing anything — the
    file monitor notices it going away.
@@ -23,11 +21,12 @@ extension WarningStatesUITests {
    added keeps the tracks already read from it, so that tab correctly still
    describes them.
    */
-  func testMissingSourceIsReported() {
-    let app = SubTrack.launch(state: .missingSource)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `reports a missing source`() async {
+    let app = await SubTrack.launch(state: .missingSource)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.missingStatus
+    await window.missingStatus
       .assertExists("A source that has gone away should be flagged on its row.")
   }
 
@@ -35,24 +34,26 @@ extension WarningStatesUITests {
    An item the selected build can't encode must be flagged before a run rather
    than failing in the middle of one, and must not be startable.
    */
-  func testIncompatiblePlanIsFlaggedAndBlocksTheRun() {
-    let app = SubTrack.launch(state: .incompatible)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `flags an incompatible plan and blocks the run`() async throws {
+    let app = await SubTrack.launch(state: .incompatible)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.incompatibleStatus
+    await window.incompatibleStatus
       .assertExists("A plan needing an unavailable encoder should be flagged.")
-    XCTAssertTrue(
-      window.startAllButton.waitFor(NSPredicate(format: "isEnabled == false")),
+    try #require(
+      await window.startAllButton.waitFor(NSPredicate(format: "isEnabled == false")),
       "An incompatible item isn’t startable."
     )
   }
 
   /// A plan that keeps none of the source's audio says so on the row.
-  func testSilentOutputIsNotedOnTheRow() {
-    let app = SubTrack.launch(state: .audioLoss)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `notes silent output on the row`() async {
+    let app = await SubTrack.launch(state: .audioLoss)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.notice
+    await window.notice
       .assertExists("Dropping every audio track should be noted on the row.")
   }
 
@@ -62,15 +63,16 @@ extension WarningStatesUITests {
    about an item — and the full text of it survives where every other failure's
    does.
    */
-  func testUnwritableStoreIsReported() {
-    let app = SubTrack.launch(state: .oneReadyItem, storage: .failing)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `reports an unwritable store`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem, storage: .failing)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
 
-    window.persistenceFailure
+    await window.persistenceFailure
       .assertExists("A queue that is not being saved should say so in the status bar.")
 
     window.persistenceFailure.click()
-    ActivityLogScreen(app: app).assertPersistenceFailureShown()
+    await ActivityLogScreen(app: app).assertPersistenceFailureShown()
   }
 
   /**
@@ -79,23 +81,27 @@ extension WarningStatesUITests {
    than listing a line per file — which is the state that would make the window
    need a filter to be readable.
    */
-  func testActivityLogSaysNothingAboutFilesThatBehave() {
-    let app = SubTrack.launch(state: .oneReadyItem)
-    MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `keeps the activity log quiet about files that behave`() async {
+    let app = await SubTrack.launch(state: .oneReadyItem)
+    await MainWindowScreen(app: app).waitUntilLoaded()
 
-    ActivityLogScreen(app: app).open().assertNothingToReport()
+    await ActivityLogScreen(app: app).open().assertNothingToReport()
   }
 
   /**
    A source that goes away mid-session is exactly what an unattended run comes
    back to, so it earns a line.
    */
-  func testActivityLogRecordsASourceGoingAway() {
-    let app = SubTrack.launch(state: .missingSource)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
-    window.missingStatus.assertExists("The source should have gone away before the log is read.")
+  @Test
+  func `records a source going away in the activity log`() async {
+    let app = await SubTrack.launch(state: .missingSource)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
+    await window.missingStatus.assertExists(
+      "The source should have gone away before the log is read."
+    )
 
-    ActivityLogScreen(app: app).open().assertEventShown()
+    await ActivityLogScreen(app: app).open().assertEventShown()
   }
 
   /**
@@ -103,12 +109,13 @@ extension WarningStatesUITests {
    that caused it, and the Override tab reports it against each file caught up
    in it.
    */
-  func testCollidingNameIsReportedOnTheFile() {
-    let app = SubTrack.launch(state: .duplicateNames)
-    let window = MainWindowScreen(app: app).waitUntilLoaded()
+  @Test
+  func `reports a colliding name on the file`() async {
+    let app = await SubTrack.launch(state: .duplicateNames)
+    let window = await MainWindowScreen(app: app).waitUntilLoaded()
     window.rowNamed("Show.mkv").click()
 
-    window.showOverride().nameConflict
+    await window.showOverride().nameConflict
       .assertExists("A file whose output collides should say so in its own tab.")
   }
 }

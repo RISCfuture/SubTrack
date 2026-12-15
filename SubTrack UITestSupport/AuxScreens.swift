@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Drives the Settings window (⌘,) and its tabs.
@@ -14,14 +16,14 @@ struct SettingsScreen {
   }
 
   @discardableResult
-  func open() -> Self {
-    app.openSettings()
+  func open() async -> Self {
+    await app.openSettings()
     return self
   }
 
   @discardableResult
-  func showTab(_ name: String) -> Self {
-    app.selectSettingsTab(name)
+  func showTab(_ name: String) async -> Self {
+    await app.selectSettingsTab(name)
     return self
   }
 
@@ -45,11 +47,14 @@ struct SettingsScreen {
    label that opens nothing.
    */
   @discardableResult
-  func openSupportedFormats() -> Self {
-    let button = app.buttons["settings.ffmpegFormats"].firstMatch
+  func openSupportedFormats() async -> Self {
+    let button = await app.buttons["settings.ffmpegFormats"].firstMatch
       .assertExists("The Supported Formats button is missing.")
-    XCTAssertTrue(
-      button.waitFor(NSPredicate(format: "isEnabled == true"), timeout: ScaledTimeouts.slowElement),
+    #expect(
+      await button.waitFor(
+        NSPredicate(format: "isEnabled == true"),
+        timeout: ScaledTimeouts.slowElement
+      ),
       "The Supported Formats button never enabled — no ffmpeg build was probed."
     )
     button.click()
@@ -57,8 +62,10 @@ struct SettingsScreen {
   }
 
   @discardableResult
-  func click(_ identifier: String) -> Self {
-    app.descendant(id: identifier).assertExists("Expected “\(identifier)” in Settings.").click()
+  func click(_ identifier: String) async -> Self {
+    await app.descendant(id: identifier)
+      .assertExists("Expected “\(identifier)” in Settings.")
+      .click()
     return self
   }
 
@@ -68,28 +75,30 @@ struct SettingsScreen {
    instead — SwiftUI gives every radio button the Picker's identifier too.
    */
   @discardableResult
-  func choose(_ option: String, from identifier: String) -> Self {
-    app.descendant(id: identifier).assertExists("Expected “\(identifier)” in Settings.").click()
-    app.menuItems[option].firstMatch
+  func choose(_ option: String, from identifier: String) async -> Self {
+    await app.descendant(id: identifier)
+      .assertExists("Expected “\(identifier)” in Settings.")
+      .click()
+    await app.menuItems[option].firstMatch
       .assertExists("“\(option)” isn’t offered by “\(identifier)”.")
       .click()
     return self
   }
 
-  func assertVisible(_ identifier: String) {
-    app.descendant(id: identifier).assertExists("Expected “\(identifier)” in Settings.")
+  func assertVisible(_ identifier: String) async {
+    await app.descendant(id: identifier).assertExists("Expected “\(identifier)” in Settings.")
   }
 
-  func assertAbsent(_ identifier: String) {
-    app.descendant(id: identifier).assertHidden("“\(identifier)” should not be in Settings.")
+  func assertAbsent(_ identifier: String) async {
+    await app.descendant(id: identifier).assertHidden("“\(identifier)” should not be in Settings.")
   }
 
   func value(of identifier: String) -> String {
     (app.descendant(id: identifier).value as? String) ?? ""
   }
 
-  func assertSheetAppears() {
-    app.sheets.firstMatch.assertExists("The supported-formats sheet never appeared.")
+  func assertSheetAppears() async {
+    await app.sheets.firstMatch.assertExists("The supported-formats sheet never appeared.")
   }
 }
 
@@ -103,14 +112,14 @@ struct PresetsSettingsScreen {
   var nameField: XCUIElement { app.descendant(id: "settings.presetName") }
 
   @discardableResult
-  func select(_ name: String) -> Self {
-    app.staticText(value: name).assertExists("No preset named “\(name)” is listed.").click()
+  func select(_ name: String) async -> Self {
+    await app.staticText(value: name).assertExists("No preset named “\(name)” is listed.").click()
     return self
   }
 
   @discardableResult
-  func rename(to name: String) -> Self {
-    let field = nameField.assertExists("The preset name field isn’t shown.")
+  func rename(to name: String) async -> Self {
+    let field = await nameField.assertExists("The preset name field isn’t shown.")
     field.click()
     field.typeKey("a", modifierFlags: .command)
     field.typeText(name)
@@ -122,22 +131,22 @@ struct PresetsSettingsScreen {
 
   /// Deletes the selected preset, confirming the dialog that follows.
   @discardableResult
-  func deleteSelected() -> Self {
-    app.descendant(id: "settings.deletePreset")
+  func deleteSelected() async -> Self {
+    await app.descendant(id: "settings.deletePreset")
       .assertExists("The delete-preset button isn’t shown.")
       .click()
-    app.sheets.firstMatch.buttons["Delete"]
+    await app.sheets.firstMatch.buttons["Delete"]
       .assertExists("The delete-preset confirmation never appeared.")
       .click()
     return self
   }
 
-  func assertListed(_ name: String) {
-    app.staticText(value: name).assertExists("Preset “\(name)” should be listed.")
+  func assertListed(_ name: String) async {
+    await app.staticText(value: name).assertExists("Preset “\(name)” should be listed.")
   }
 
-  func assertNotListed(_ name: String) {
-    app.staticText(value: name).assertHidden("Preset “\(name)” should be gone.")
+  func assertNotListed(_ name: String) async {
+    await app.staticText(value: name).assertHidden("Preset “\(name)” should be gone.")
   }
 }
 
@@ -146,21 +155,21 @@ struct FormatsSheetScreen {
   let app: XCUIApplication
 
   @discardableResult
-  func filter(_ query: String) -> Self {
-    let field = app.searchFields.firstMatch
+  func filter(_ query: String) async -> Self {
+    let field = await app.searchFields.firstMatch
       .assertExists("The formats sheet has no filter field.")
     field.click()
     field.typeText(query)
     return self
   }
 
-  func assertEntry(_ identifier: String) {
-    app.descendant(id: "formats.entry.\(identifier)")
+  func assertEntry(_ identifier: String) async {
+    await app.descendant(id: "formats.entry.\(identifier)")
       .assertExists("Expected “\(identifier)” in the formats list.")
   }
 
-  func assertNoEntry(_ identifier: String) {
-    app.descendant(id: "formats.entry.\(identifier)")
+  func assertNoEntry(_ identifier: String) async {
+    await app.descendant(id: "formats.entry.\(identifier)")
       .assertHidden("“\(identifier)” should be filtered out.")
   }
 }
@@ -201,13 +210,13 @@ struct PresetsScreen {
    commits with Return (the prompt's Save button is the default).
    */
   @discardableResult
-  func saveCurrentAsPreset(named name: String) -> Self {
+  func saveCurrentAsPreset(named name: String) async -> Self {
     openMenu()
-    app.menuItems["Save Current as Preset…"]
+    await app.menuItems["Save Current as Preset…"]
       .assertExists("“Save Current as Preset…” not found.")
       .click()
 
-    let field = app.sheets.firstMatch.textFields.firstMatch
+    let field = await app.sheets.firstMatch.textFields.firstMatch
       .assertExists("The preset-name prompt never appeared.")
     field.typeKey("a", modifierFlags: .command)
     field.typeText(name)
@@ -217,38 +226,42 @@ struct PresetsScreen {
 
   /// Applies a saved preset to the selected queue by clicking it in the menu.
   @discardableResult
-  func apply(_ name: String) -> Self {
+  func apply(_ name: String) async -> Self {
     openMenu()
-    app.menuItems[name].firstMatch.assertExists("Preset “\(name)” not in the menu.").click()
+    await app.menuItems[name].firstMatch.assertExists("Preset “\(name)” not in the menu.").click()
     return self
   }
 
   /// Waits for the menu to settle on `name` as the queue's active preset.
-  func assertActivePreset(_ name: String) {
-    XCTAssertTrue(
-      app.menuButtons["presetMenu"].firstMatch.waitFor(NSPredicate(format: "title == %@", name)),
+  func assertActivePreset(_ name: String) async {
+    #expect(
+      await app.menuButtons["presetMenu"].firstMatch.waitFor(
+        NSPredicate(format: "title == %@", name)
+      ),
       "Expected the preset menu to report “\(name)”, got “\(activeName)”."
     )
   }
 
   /// Waits for the menu to stop reporting `name`, as an edit away from it should.
-  func assertNotActivePreset(_ name: String) {
-    XCTAssertTrue(
-      app.menuButtons["presetMenu"].firstMatch.waitFor(NSPredicate(format: "title != %@", name)),
+  func assertNotActivePreset(_ name: String) async {
+    #expect(
+      await app.menuButtons["presetMenu"].firstMatch.waitFor(
+        NSPredicate(format: "title != %@", name)
+      ),
       "The menu still reports “\(name)” after the rules moved away from it."
     )
   }
 
-  func assertPresetListed(_ name: String) {
+  func assertPresetListed(_ name: String) async {
     openMenu()
-    app.menuItems[name].assertExists("Preset “\(name)” not in the menu.")
+    await app.menuItems[name].assertExists("Preset “\(name)” not in the menu.")
     // Dismiss the menu so it doesn't block later interactions.
     app.typeKey(.escape, modifierFlags: [])
   }
 
-  func assertPresetNotListed(_ name: String) {
+  func assertPresetNotListed(_ name: String) async {
     openMenu()
-    app.menuItems[name].assertHidden("Preset “\(name)” should be gone from the menu.")
+    await app.menuItems[name].assertHidden("Preset “\(name)” should be gone from the menu.")
     app.typeKey(.escape, modifierFlags: [])
   }
 }
@@ -258,29 +271,29 @@ struct ActivityLogScreen {
   let app: XCUIApplication
 
   @discardableResult
-  func open() -> Self {
-    app.focusWindow("Activity Log", openingWith: "l", modifiers: [.command, .shift])
+  func open() async -> Self {
+    await app.focusWindow("Activity Log", openingWith: "l", modifiers: [.command, .shift])
     return self
   }
 
-  func assertTableVisible() {
-    app.descendant(id: "activity.table").assertExists("Activity Log table not shown.")
+  func assertTableVisible() async {
+    await app.descendant(id: "activity.table").assertExists("Activity Log table not shown.")
   }
 
-  func assertPersistenceFailureShown() {
-    app.descendant(id: "activity.persistenceFailure")
+  func assertPersistenceFailureShown() async {
+    await app.descendant(id: "activity.persistenceFailure")
       .assertExists("A store that cannot be written should be explained in the Activity Log.")
   }
 
   /// Asserts the log is empty, which is what a run with no trouble in it looks like.
-  func assertNothingToReport() {
-    app.descendant(id: "activity.nothingToReport")
+  func assertNothingToReport() async {
+    await app.descendant(id: "activity.nothingToReport")
       .assertExists("A queue that has had no trouble should have nothing to report.")
   }
 
   /// Asserts the log has written something down.
-  func assertEventShown() {
-    app.descendant(id: "activity.event").assertExists("The Activity Log recorded nothing.")
+  func assertEventShown() async {
+    await app.descendant(id: "activity.event").assertExists("The Activity Log recorded nothing.")
   }
 }
 
@@ -289,24 +302,24 @@ struct AboutScreen {
   let app: XCUIApplication
 
   @discardableResult
-  func open() -> Self {
-    app.clickMenuItem("About SubTrack", in: "SubTrack")
+  func open() async -> Self {
+    await app.clickMenuItem("About SubTrack", in: "SubTrack")
     return self
   }
 
-  func assertWindowVisible() {
-    app.windows["About SubTrack"].assertExists("The About window never appeared.")
+  func assertWindowVisible() async {
+    await app.windows["About SubTrack"].assertExists("The About window never appeared.")
   }
 
   @discardableResult
-  func openLicense() -> Self {
-    app.descendant(id: "about.license")
+  func openLicense() async -> Self {
+    await app.descendant(id: "about.license")
       .assertExists("The About window has no License button.")
       .click()
     return self
   }
 
-  func assertLicenseSheetVisible() {
-    app.sheets.firstMatch.assertExists("The license sheet never appeared.")
+  func assertLicenseSheetVisible() async {
+    await app.sheets.firstMatch.assertExists("The license sheet never appeared.")
   }
 }

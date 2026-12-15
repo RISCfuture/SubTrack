@@ -14,7 +14,7 @@
   "testTargets" : [
     {
       "selectedTests" : [
-        "MacStoreScreenshots"
+        "MacStoreScreenshots/captureStills()"
       ],
       "target" : {
         "containerPath" : "container:SubTrack.xcodeproj",
