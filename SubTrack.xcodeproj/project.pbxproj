@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 100;
+	objectVersion = 110;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -629,7 +629,7 @@
 				01387D07301842490033110E /* XCRemoteSwiftPackageReference "GitHubUpdateChecker" */,
 				01A5B1003018AAAA0033110E /* XCRemoteSwiftPackageReference "swift-subprocess" */,
 			);
-			preferredProjectObjectVersion = 100;
+			preferredProjectObjectVersion = 110;
 			productRefGroup = 01ECAED2300C9E09003C1729 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
