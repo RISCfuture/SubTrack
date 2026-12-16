@@ -53,7 +53,7 @@ struct MacStoreScreenshots: ScreenshotCapturing {
 @MainActor
 extension MacStoreScreenshots {
   /// Every shot, taken in one launch: they are all of the same seeded queue.
-  @Test
+  @Test(.tags(.promo))
   func captureStills() async throws {
     let app = await SubTrack.launch(
       state: .appStore,

@@ -13,9 +13,13 @@
   },
   "testTargets" : [
     {
-      "selectedTests" : [
-        "MacStoreScreenshots/captureStills()"
-      ],
+      "selectedTags" : {
+        "includeXCTests" : false,
+        "mode" : "or",
+        "tags" : [
+          ".promo"
+        ]
+      },
       "target" : {
         "containerPath" : "container:SubTrack.xcodeproj",
         "identifier" : "01ECAEE7300C9E0A003C1729",
