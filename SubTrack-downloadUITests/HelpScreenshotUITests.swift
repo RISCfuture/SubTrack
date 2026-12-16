@@ -18,6 +18,7 @@ import XCUITestKit
  page that doesn't.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct HelpScreenshotUITests: ScreenshotCapturing {
   /// The window the queue articles are shot in: wide enough for the sidebar, the table, and the inspector.
   private static let queueWindowSize = CGSize(width: 1280, height: 860)

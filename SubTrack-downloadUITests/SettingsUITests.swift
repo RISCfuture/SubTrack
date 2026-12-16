@@ -5,6 +5,7 @@ import XCUITestKit
 
 /// The Settings window's tabs, driving the controls rather than just finding them.
 @MainActor
+@Suite(.terminatesApp)
 struct `Settings` {
   @Test
   func `changes the simultaneous encodes`() async throws {

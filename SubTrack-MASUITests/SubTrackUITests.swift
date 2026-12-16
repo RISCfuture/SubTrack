@@ -1,5 +1,6 @@
 import Testing
 import XCUIAutomation
+import XCUITestKit
 
 /**
  Asserts the App Store build gates off the features App-Store policy forbids —
@@ -8,6 +9,7 @@ import XCUIAutomation
  suite; this asserts only the differences.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct `App Store gating` {
   @Test
   func `locks the FFmpeg location`() async {

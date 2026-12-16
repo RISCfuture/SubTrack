@@ -7,6 +7,7 @@ import XCUITestKit
  UI-test mode and lands on the empty-queue state.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct `Launch` {
   @Test
   func `shows the empty state`() async {

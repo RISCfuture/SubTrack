@@ -9,6 +9,7 @@ import XCUITestKit
  so they are covered by these rather than repeated three more times.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct `Rules editing` {
   @Test
   func `adds and removes a language`() async throws {

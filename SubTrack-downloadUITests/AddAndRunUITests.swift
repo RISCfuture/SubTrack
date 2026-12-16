@@ -1,9 +1,11 @@
 import Foundation
 import Testing
 import XCUIAutomation
+import XCUITestKit
 
 /// Adding sources to the queue and running them through the stubbed engine.
 @MainActor
+@Suite(.terminatesApp)
 struct `Adding and running sources` {
   @Test
   func `adds files from the toolbar`() async throws {

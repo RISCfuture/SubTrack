@@ -5,6 +5,7 @@ import XCUITestKit
 
 /// Destination, multi-queue workspace, and removing items.
 @MainActor
+@Suite(.terminatesApp)
 struct `Queue management` {
   @Test
   func `changes the destination`() async throws {

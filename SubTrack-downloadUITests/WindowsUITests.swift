@@ -5,6 +5,7 @@ import XCUITestKit
 
 /// Settings, the Activity Log and About windows, and menu/keyboard-driven commands.
 @MainActor
+@Suite(.terminatesApp)
 struct `Windows` {
   @Test
   func `navigates the Settings tabs`() async {

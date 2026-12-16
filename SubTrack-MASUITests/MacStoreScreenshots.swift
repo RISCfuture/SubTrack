@@ -20,6 +20,7 @@ import XCUITestKit
  after the first highlights the part of the window its caption is about.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct MacStoreScreenshots: ScreenshotCapturing {
   /**
    The window every main-window shot is taken in: the sidebar, the table, and
@@ -59,7 +60,6 @@ extension MacStoreScreenshots {
       appearance: .dark,
       windowSize: Self.windowSize
     )
-    defer { app.terminate() }
     let mainWindow = app.windows["SubTrack"]
     let window = await MainWindowScreen(app: app).waitUntilLoaded()
     await SidebarScreen(app: app).ensureVisible().selectQueue(named: "Movies")

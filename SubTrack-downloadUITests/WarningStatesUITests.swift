@@ -10,6 +10,7 @@ import XCUITestKit
  is about no file at all, a store the app cannot write.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct `Warning states` {
   /**
    A deleted source is flagged on its row without the user doing anything — the

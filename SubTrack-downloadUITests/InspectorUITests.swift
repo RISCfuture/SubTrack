@@ -5,6 +5,7 @@ import XCUITestKit
 
 /// The inspector's Rules and Override tabs.
 @MainActor
+@Suite(.terminatesApp)
 struct `Inspector` {
   @Test
   func `edits a rule with its toggle`() async throws {
