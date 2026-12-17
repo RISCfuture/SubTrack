@@ -9,6 +9,8 @@ GitHub release — so a heading is `## <version>`, matching the tag exactly.
 ### Added
 
 - SubTrack is now available in German, French, Spanish and Italian.
+- The Mac App Store edition asks once for your age range, as California law
+  requires. SubTrack doesn’t use or keep your answer.
 
 ## 2.0.1
 

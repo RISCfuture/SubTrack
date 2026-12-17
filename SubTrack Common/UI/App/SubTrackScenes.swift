@@ -31,6 +31,9 @@ public struct SubTrackScenes: Scene {
         }
         .frame(minWidth: 720, minHeight: 420)
         .dockProgress(environment.workspace.dockProgress)
+        .requestsAgeRangeOnce(
+          isEnabled: environment.featureFlags.isAppStoreBuild && !AppEnvironment.isRunningUITests
+        )
       }
     }
     .defaultSize(width: 960, height: 620)
